@@ -1,0 +1,16 @@
+finance_api:
+  tickers: ["^GSPC", "^IXIC", "AAPL", "TSLA", "NVDA", "MSFT"]
+  
+# DeepSeek API Settings
+# Leave blank in public repos. The server can also read DEEPSEEK_API_KEY from local env.
+deepseek:
+  api_key: ""
+  model_name: "deepseek-chat"
+
+app:
+  max_news_results: 10
+
+output:
+  news_csv: "output/global_news.csv"
+  analysis_csv: "output/global_analysis.csv"
+  db_path: "data/global_analysis.db"

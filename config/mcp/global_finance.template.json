@@ -1,0 +1,21 @@
+{
+  "servers": [
+    {
+      "schema_version": "1.0",
+      "id": "global-finance-local",
+      "label": "Global Finance Local",
+      "description": "Example stdio MCP connection for the bundled global_finance server.",
+      "enabled": false,
+      "transport": "stdio",
+      "command": "python",
+      "args": [
+        "${SERVER_ROOT}\\global_finance\\mcp_server.py"
+      ],
+      "working_directory": "${SERVER_ROOT}\\global_finance",
+      "env": {
+        "PYTHONUNBUFFERED": "1"
+      },
+      "startup_timeout_seconds": 25
+    }
+  ]
+}

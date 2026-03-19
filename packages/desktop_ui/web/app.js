@@ -1,0 +1,604 @@
+const state = {
+  data: null,
+  setup: null,
+  bootstrapDone: false,
+};
+
+const els = {
+  profileSelect: document.getElementById("profile-select"),
+  serverSelect: document.getElementById("server-select"),
+  profileSummary: document.getElementById("profile-summary"),
+  serverSummary: document.getElementById("server-summary"),
+  pathsCard: document.getElementById("paths-card"),
+  chatLog: document.getElementById("chat-log"),
+  messageInput: document.getElementById("message-input"),
+  toolList: document.getElementById("tool-list"),
+  toolSelect: document.getElementById("tool-select"),
+  toolArgs: document.getElementById("tool-args"),
+  toolResult: document.getElementById("tool-result"),
+  toolEvents: document.getElementById("tool-events"),
+  statusPill: document.getElementById("status-pill"),
+  toast: document.getElementById("toast"),
+  setupSummary: document.getElementById("setup-summary"),
+  setupProfilePath: document.getElementById("setup-profile-path"),
+  setupServerPath: document.getElementById("setup-server-path"),
+  profileEditor: document.getElementById("profile-json-editor"),
+  serverEditor: document.getElementById("server-json-editor"),
+};
+
+function getApi() {
+  return window.pywebview?.api;
+}
+
+async function waitForApi(maxWaitMs = 10000) {
+  const started = Date.now();
+  while (Date.now() - started < maxWaitMs) {
+    const api = getApi();
+    if (api) {
+      return api;
+    }
+    await sleep(150);
+  }
+  throw new Error("pywebview API did not become ready in time.");
+}
+
+function sleep(ms) {
+  return new Promise((resolve) => window.setTimeout(resolve, ms));
+}
+
+async function protect(action, fallbackMessage) {
+  try {
+    return await action();
+  } catch (error) {
+    showToast(error.message || fallbackMessage, "error");
+    return null;
+  }
+}
+
+function showToast(message, kind = "info") {
+  els.toast.textContent = message;
+  els.toast.className = `toast ${kind}`;
+  window.setTimeout(() => {
+    els.toast.className = "toast hidden";
+  }, 2800);
+}
+
+function render() {
+  if (!state.data) {
+    return;
+  }
+
+  renderProfiles();
+  renderServers();
+  renderChat();
+  renderTools();
+  renderToolEvents();
+  renderPaths();
+  renderSetup();
+  renderStatus();
+  window.__limWorkspaceReady = true;
+  window.__limWorkspaceState = state.data;
+  window.__limWorkspaceSetup = state.setup;
+}
+
+function renderProfiles() {
+  const profiles = state.data.profiles || [];
+  const previousValue = els.profileSelect.value || state.data.active_profile_id;
+
+  els.profileSelect.innerHTML = profiles.length
+    ? profiles
+        .map((profile) => {
+          const selected = profile.id === previousValue ? "selected" : "";
+          return `<option value="${profile.id}" ${selected}>${escapeHtml(
+            profile.label
+          )} (${escapeHtml(profile.model)})</option>`;
+        })
+        .join("")
+    : "<option value=''>No profile</option>";
+
+  const active = profiles.find((profile) => profile.id === els.profileSelect.value)
+    || profiles.find((profile) => profile.id === state.data.active_profile_id)
+    || null;
+
+  if (!active) {
+    els.profileSummary.innerHTML = "<p class='muted'>활성 AI 프로필이 없습니다.</p>";
+    return;
+  }
+
+  els.profileSummary.innerHTML = `
+    <div class="stat-line"><span>Provider</span><strong>${escapeHtml(active.provider)}</strong></div>
+    <div class="stat-line"><span>Model</span><strong>${escapeHtml(active.model)}</strong></div>
+    <div class="stat-line"><span>API Key</span><strong>${active.has_api_key ? "Configured" : "Missing"}</strong></div>
+    <div class="stat-line"><span>Base URL</span><strong>${escapeHtml(active.resolved_base_url || active.base_url || "-")}</strong></div>
+  `;
+}
+
+function renderServers() {
+  const servers = state.data.servers || [];
+  const previousValue = els.serverSelect.value || servers[0]?.id || "";
+
+  els.serverSelect.innerHTML = servers.length
+    ? servers
+        .map((server) => {
+          const selected = server.id === previousValue ? "selected" : "";
+          return `<option value="${server.id}" ${selected}>${escapeHtml(
+            server.label
+          )} (${escapeHtml(server.transport)})</option>`;
+        })
+        .join("")
+    : "<option value=''>No server</option>";
+
+  const selected = servers.find((server) => server.id === els.serverSelect.value)
+    || servers[0]
+    || null;
+
+  if (!selected) {
+    els.serverSummary.innerHTML = "<p class='muted'>설정된 MCP 서버가 없습니다.</p>";
+    return;
+  }
+
+  els.serverSummary.innerHTML = `
+    <div class="stat-line"><span>Status</span><strong>${escapeHtml(selected.status)}</strong></div>
+    <div class="stat-line"><span>Transport</span><strong>${escapeHtml(selected.transport)}</strong></div>
+    <div class="stat-line"><span>Tools</span><strong>${selected.tool_count}</strong></div>
+    <div class="stat-line"><span>Source</span><strong>${escapeHtml(selected.source_path)}</strong></div>
+    ${selected.error_message ? `<p class="error-text">${escapeHtml(selected.error_message)}</p>` : ""}
+  `;
+}
+
+function renderChat() {
+  const messages = state.data.messages || [];
+  if (!messages.length) {
+    els.chatLog.innerHTML = `
+      <article class="message assistant">
+        <div class="message-meta">System</div>
+        <div class="message-body">
+          워크스페이스가 준비되었습니다. 먼저 Setup Studio에서 AI/MCP JSON을 확인하고,
+          이어서 AI 연결 테스트와 MCP 연결을 점검하세요.
+        </div>
+      </article>
+    `;
+    return;
+  }
+
+  els.chatLog.innerHTML = messages
+    .map(
+      (message) => `
+        <article class="message ${escapeHtml(message.role)}">
+          <div class="message-meta">${escapeHtml(message.role)}</div>
+          <div class="message-body">${escapeHtml(message.content)}</div>
+        </article>
+      `
+    )
+    .join("");
+  els.chatLog.scrollTop = els.chatLog.scrollHeight;
+}
+
+function renderTools() {
+  const tools = state.data.tools || [];
+  els.toolList.innerHTML = tools.length
+    ? tools
+        .map(
+          (tool) => `
+            <article class="tool-card">
+              <div class="tool-top">
+                <strong>${escapeHtml(tool.name)}</strong>
+                <span>${escapeHtml(tool.server_label)}</span>
+              </div>
+              <p>${escapeHtml((tool.description || "").trim() || "설명이 없습니다.")}</p>
+            </article>
+          `
+        )
+        .join("")
+    : "<p class='muted'>현재 연결된 툴이 없습니다.</p>";
+
+  const previousTool = els.toolSelect.value;
+  els.toolSelect.innerHTML = tools.length
+    ? tools
+        .map((tool) => {
+          const selected = tool.name === previousTool ? "selected" : "";
+          return `<option value="${tool.name}" data-server="${tool.server_id}" ${selected}>${escapeHtml(
+            tool.name
+          )} (${escapeHtml(tool.server_label)})</option>`;
+        })
+        .join("")
+    : "<option value=''>No tool</option>";
+
+  const selectedTool = tools.find((tool) => tool.name === els.toolSelect.value) || tools[0];
+  if (!selectedTool) {
+    els.toolArgs.value = "{}";
+    return;
+  }
+
+  const schema = selectedTool.inputSchema || { properties: {} };
+  const sampleArgs = {};
+  Object.keys(schema.properties || {}).forEach((key) => {
+    sampleArgs[key] = key === "ticker" ? "AAPL" : "";
+  });
+
+  if (!els.toolArgs.dataset.userEdited) {
+    els.toolArgs.value = JSON.stringify(sampleArgs, null, 2);
+  }
+}
+
+function renderToolEvents() {
+  const events = state.data.tool_events || [];
+  els.toolEvents.innerHTML = events.length
+    ? events
+        .map(
+          (event) => `
+            <article class="event-card">
+              <div class="tool-top">
+                <strong>${escapeHtml(event.tool_name)}</strong>
+                <span>${escapeHtml(event.server_label)}</span>
+              </div>
+              <pre>${escapeHtml(event.result_preview || "")}</pre>
+            </article>
+          `
+        )
+        .join("")
+    : "<p class='muted'>아직 실행된 툴 이벤트가 없습니다.</p>";
+}
+
+function renderPaths() {
+  const paths = state.data.config_paths || {};
+  els.pathsCard.innerHTML = `
+    <div class="stat-line"><span>Public Profiles</span><strong>${escapeHtml(paths.public_profiles || "-")}</strong></div>
+    <div class="stat-line"><span>Public MCP</span><strong>${escapeHtml(paths.public_mcp || "-")}</strong></div>
+    <div class="stat-line"><span>Local Profiles</span><strong>${escapeHtml(paths.local_profiles || "-")}</strong></div>
+    <div class="stat-line"><span>Local MCP</span><strong>${escapeHtml(paths.local_mcp || "-")}</strong></div>
+  `;
+}
+
+function renderSetup() {
+  const setup = state.setup;
+  if (!setup) {
+    els.setupSummary.innerHTML = "<p class='muted'>셋업 정보를 불러오는 중입니다.</p>";
+    return;
+  }
+
+  const summary = state.data?.setup || {};
+  els.setupSummary.innerHTML = `
+    <div class="stat-line"><span>Profile File</span><strong>${escapeHtml(summary.profile_path || "없음")}</strong></div>
+    <div class="stat-line"><span>MCP File</span><strong>${escapeHtml(summary.server_path || "없음")}</strong></div>
+    <div class="stat-line"><span>Legacy Import</span><strong>${summary.legacy_import_available ? "Available" : "Unavailable"}</strong></div>
+  `;
+
+  els.setupProfilePath.textContent = setup.profile?.path || "No profile JSON loaded";
+  els.setupServerPath.textContent = setup.server?.path || "No MCP JSON loaded";
+
+  setEditorValue(els.profileEditor, setup.profile?.json_text || "");
+  setEditorValue(els.serverEditor, setup.server?.json_text || "");
+}
+
+function renderStatus() {
+  const active = (state.data.profiles || []).find(
+    (profile) => profile.id === state.data.active_profile_id
+  );
+  const connectedServers = (state.data.servers || []).filter(
+    (server) => server.status === "connected"
+  ).length;
+  const toolCount = (state.data.tools || []).length;
+  const profileState = active?.has_api_key ? "AI Ready" : "AI Key Missing";
+  els.statusPill.textContent = `${profileState} / MCP ${connectedServers} / Tools ${toolCount}`;
+}
+
+function setEditorValue(editor, value) {
+  if (!editor.dataset.userEdited) {
+    editor.value = value;
+  }
+}
+
+function escapeHtml(value) {
+  return String(value)
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;");
+}
+
+async function bootstrap() {
+  if (state.bootstrapDone) {
+    return;
+  }
+
+  const result = await protect(async () => {
+    const api = await waitForApi();
+    const serverId = els.serverSelect.value || undefined;
+    const [bootstrapState, setupBundle] = await Promise.all([
+      api.get_bootstrap_state(),
+      api.get_setup_bundle(undefined, serverId),
+    ]);
+    return { bootstrapState, setupBundle };
+  }, "초기 로딩에 실패했습니다.");
+  if (!result) {
+    return;
+  }
+  state.data = result.bootstrapState;
+  state.setup = result.setupBundle;
+  state.bootstrapDone = true;
+  render();
+  showToast("Lim Workspace desktop is ready.", "success");
+}
+
+async function refreshSetupBundle() {
+  const result = await protect(async () => {
+    const api = await waitForApi();
+    const profileId = state.data?.active_profile_id;
+    const serverId = els.serverSelect.value || undefined;
+    return await api.get_setup_bundle(profileId, serverId);
+  }, "셋업 JSON을 불러오지 못했습니다.");
+  if (result) {
+    state.setup = result;
+  }
+}
+
+async function refreshAll() {
+  const result = await protect(async () => {
+    const api = await waitForApi();
+    return await api.refresh_state();
+  }, "JSON 설정을 다시 불러오지 못했습니다.");
+  if (!result) {
+    return;
+  }
+  state.data = result;
+  delete els.profileEditor.dataset.userEdited;
+  delete els.serverEditor.dataset.userEdited;
+  await refreshSetupBundle();
+  render();
+  showToast("JSON 설정을 다시 불러왔습니다.", "success");
+}
+
+async function sendMessage() {
+  const text = els.messageInput.value.trim();
+  if (!text) {
+    showToast("메시지를 입력해 주세요.", "error");
+    return;
+  }
+
+  const result = await protect(async () => {
+    const api = await waitForApi();
+    return await api.send_message(text);
+  }, "메시지 전송에 실패했습니다.");
+  if (!result) {
+    return;
+  }
+  if (result.status !== "ok") {
+    showToast(result.message || "메시지 전송에 실패했습니다.", "error");
+    return;
+  }
+
+  els.messageInput.value = "";
+  state.data = result.state;
+  render();
+}
+
+async function testActiveProfile() {
+  const profileId = els.profileSelect.value;
+  const result = await protect(async () => {
+    const api = await waitForApi();
+    return await api.test_profile(profileId);
+  }, "AI 연결 테스트에 실패했습니다.");
+  if (!result) {
+    return;
+  }
+  if (result.status !== "ok") {
+    showToast(result.message || "AI 연결 테스트에 실패했습니다.", "error");
+    return;
+  }
+  showToast(`AI 응답: ${result.result.message}`, "success");
+}
+
+async function testSelectedServer() {
+  const serverId = els.serverSelect.value;
+  const result = await protect(async () => {
+    const api = await waitForApi();
+    return await api.test_server(serverId);
+  }, "MCP 서버 테스트에 실패했습니다.");
+  if (!result) {
+    return;
+  }
+  if (result.status !== "ok") {
+    showToast(result.message || "MCP 서버 테스트에 실패했습니다.", "error");
+    return;
+  }
+  state.data = result.state;
+  await refreshSetupBundle();
+  render();
+  showToast(`MCP 도구 ${result.server.tool_count}개 확인`, "success");
+}
+
+async function connectSelectedServer() {
+  const serverId = els.serverSelect.value;
+  const result = await protect(async () => {
+    const api = await waitForApi();
+    return await api.connect_server(serverId);
+  }, "서버 연결에 실패했습니다.");
+  if (!result) {
+    return;
+  }
+  if (result.status !== "ok") {
+    showToast(result.message || "서버 연결에 실패했습니다.", "error");
+    return;
+  }
+  state.data = result.state;
+  await refreshSetupBundle();
+  render();
+  showToast("서버 연결을 시도했습니다.", "success");
+}
+
+async function disconnectSelectedServer() {
+  const serverId = els.serverSelect.value;
+  const result = await protect(async () => {
+    const api = await waitForApi();
+    return await api.disconnect_server(serverId);
+  }, "서버 해제에 실패했습니다.");
+  if (!result) {
+    return;
+  }
+  if (result.status !== "ok") {
+    showToast(result.message || "서버 해제에 실패했습니다.", "error");
+    return;
+  }
+  state.data = result.state;
+  await refreshSetupBundle();
+  render();
+  showToast("서버 연결을 해제했습니다.");
+}
+
+async function runSelectedTool() {
+  const toolName = els.toolSelect.value;
+  const option = els.toolSelect.options[els.toolSelect.selectedIndex];
+  const serverId = option?.dataset.server;
+  const result = await protect(async () => {
+    const api = await waitForApi();
+    return await api.call_tool(toolName, els.toolArgs.value, serverId);
+  }, "툴 실행에 실패했습니다.");
+  if (!result) {
+    return;
+  }
+  if (result.status !== "ok") {
+    showToast(result.message || "툴 실행에 실패했습니다.", "error");
+    return;
+  }
+  els.toolResult.textContent = result.result.content_text || JSON.stringify(result.result.content_json, null, 2);
+  state.data = result.state;
+  render();
+  showToast("툴 실행 완료", "success");
+}
+
+async function saveProfileJson() {
+  const result = await protect(async () => {
+    const api = await waitForApi();
+    return await api.save_profile_json(els.profileEditor.value);
+  }, "AI JSON 저장에 실패했습니다.");
+  if (!result) {
+    return;
+  }
+  if (result.status !== "ok") {
+    showToast(result.message || "AI JSON 저장에 실패했습니다.", "error");
+    return;
+  }
+  delete els.profileEditor.dataset.userEdited;
+  state.data = result.state;
+  state.setup = result.setup;
+  render();
+  showToast("AI JSON 저장 완료", "success");
+}
+
+async function saveServerJson() {
+  const serverId = els.serverSelect.value;
+  const result = await protect(async () => {
+    const api = await waitForApi();
+    return await api.save_server_json(serverId, els.serverEditor.value);
+  }, "MCP JSON 저장에 실패했습니다.");
+  if (!result) {
+    return;
+  }
+  if (result.status !== "ok") {
+    showToast(result.message || "MCP JSON 저장에 실패했습니다.", "error");
+    return;
+  }
+  delete els.serverEditor.dataset.userEdited;
+  state.data = result.state;
+  state.setup = result.setup;
+  render();
+  showToast("MCP JSON 저장 완료", "success");
+}
+
+async function importLegacyGrok() {
+  const result = await protect(async () => {
+    const api = await waitForApi();
+    return await api.import_legacy_grok_profile();
+  }, "기존 Grok 가져오기에 실패했습니다.");
+  if (!result) {
+    return;
+  }
+  if (result.status !== "ok") {
+    showToast(result.message || "기존 Grok 가져오기에 실패했습니다.", "error");
+    return;
+  }
+  delete els.profileEditor.dataset.userEdited;
+  state.data = result.state;
+  state.setup = result.setup;
+  render();
+  showToast("기존 Grok 로컬 설정을 가져왔습니다.", "success");
+}
+
+document.getElementById("refresh-btn").addEventListener("click", refreshAll);
+document.getElementById("clear-btn").addEventListener("click", async () => {
+  const result = await protect(async () => {
+    const api = await waitForApi();
+    return await api.clear_conversation();
+  }, "대화를 비우지 못했습니다.");
+  if (!result) {
+    return;
+  }
+  state.data = result.state;
+  render();
+  showToast("대화를 비웠습니다.");
+});
+document.getElementById("send-btn").addEventListener("click", sendMessage);
+document.getElementById("test-ai-btn").addEventListener("click", testActiveProfile);
+document.getElementById("test-server-btn").addEventListener("click", testSelectedServer);
+document.getElementById("connect-server-btn").addEventListener("click", connectSelectedServer);
+document.getElementById("disconnect-server-btn").addEventListener("click", disconnectSelectedServer);
+document.getElementById("run-tool-btn").addEventListener("click", runSelectedTool);
+document.getElementById("setup-refresh-btn").addEventListener("click", async () => {
+  delete els.profileEditor.dataset.userEdited;
+  delete els.serverEditor.dataset.userEdited;
+  await refreshSetupBundle();
+  render();
+  showToast("셋업 JSON을 다시 불러왔습니다.", "success");
+});
+document.getElementById("save-profile-btn").addEventListener("click", saveProfileJson);
+document.getElementById("save-server-btn").addEventListener("click", saveServerJson);
+document.getElementById("setup-import-btn").addEventListener("click", importLegacyGrok);
+
+els.profileSelect.addEventListener("change", async (event) => {
+  const profileId = event.target.value;
+  const result = await protect(async () => {
+    const api = await waitForApi();
+    return await api.set_active_profile(profileId);
+  }, "활성 프로필 전환에 실패했습니다.");
+  if (!result) {
+    return;
+  }
+  state.data.active_profile_id = profileId;
+  delete els.profileEditor.dataset.userEdited;
+  await refreshSetupBundle();
+  render();
+});
+
+els.serverSelect.addEventListener("change", async () => {
+  delete els.serverEditor.dataset.userEdited;
+  await refreshSetupBundle();
+  render();
+});
+
+els.toolSelect.addEventListener("change", () => {
+  delete els.toolArgs.dataset.userEdited;
+  renderTools();
+});
+
+els.toolArgs.addEventListener("input", () => {
+  els.toolArgs.dataset.userEdited = "true";
+});
+
+els.profileEditor.addEventListener("input", () => {
+  els.profileEditor.dataset.userEdited = "true";
+});
+
+els.serverEditor.addEventListener("input", () => {
+  els.serverEditor.dataset.userEdited = "true";
+});
+
+els.messageInput.addEventListener("keydown", (event) => {
+  if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
+    sendMessage();
+  }
+});
+
+window.addEventListener("pywebviewready", bootstrap);
+window.addEventListener("load", () => {
+  window.setTimeout(bootstrap, 200);
+});

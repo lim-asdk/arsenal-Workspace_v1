@@ -1,0 +1,7 @@
+openai
+mcp
+pywebview
+pandas
+yfinance
+pyyaml
+pytz

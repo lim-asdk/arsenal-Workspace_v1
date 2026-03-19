@@ -26,3 +26,5 @@ Thumbs.db
 .idea/
 docs_internal/
 private_notes/
+servers/**/__pycache__/
+servers/*/output/

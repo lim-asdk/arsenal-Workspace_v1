@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Lim Workspace Desktop</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar">
+      <div class="brand-card">
+        <div class="brand-top">
+          <span class="brand-badge">Desktop v0.1</span>
+          <h1>Lim Workspace</h1>
+        </div>
+        <p class="brand-copy">
+          MCP-connected AI Workspace for local desktop testing.
+          First slice: xAI Grok + one MCP server.
+        </p>
+        <div class="button-row">
+          <button id="refresh-btn" class="ghost">새로고침</button>
+          <button id="clear-btn" class="ghost">대화 비우기</button>
+        </div>
+      </div>
+
+      <section class="panel">
+        <div class="panel-head">
+          <h2>AI Profile</h2>
+          <button id="test-ai-btn" class="ghost small">연결 테스트</button>
+        </div>
+        <label class="field-label" for="profile-select">활성 프로필</label>
+        <select id="profile-select"></select>
+        <div id="profile-summary" class="mini-card"></div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head">
+          <h2>MCP Server</h2>
+          <div class="button-row compact">
+            <button id="test-server-btn" class="ghost small">테스트</button>
+            <button id="connect-server-btn" class="ghost small">연결</button>
+            <button id="disconnect-server-btn" class="ghost small">해제</button>
+          </div>
+        </div>
+        <label class="field-label" for="server-select">서버 선택</label>
+        <select id="server-select"></select>
+        <div id="server-summary" class="mini-card"></div>
+      </section>
+
+      <section class="panel">
+        <h2>Config Paths</h2>
+        <div id="paths-card" class="mini-card"></div>
+      </section>
+    </aside>
+
+    <main class="workspace">
+      <header class="workspace-header">
+        <div>
+          <p class="eyebrow">Desktop First, Web Ready Later</p>
+          <h2>Setup + Chat + Tool Workspace</h2>
+        </div>
+        <div id="status-pill" class="status-pill">Loading...</div>
+      </header>
+
+      <section class="hero-card">
+        <h3>1차 목표</h3>
+        <p>
+          기존 Lim Chat의 안정적인 Grok 설정을 로컬 전용 JSON으로 가져오고,
+          현재 살아 있는 MCP 서버 하나를 붙여서 일반 사용자도 바로 셋업하고 테스트할 수 있는
+          데스크톱 워크스페이스를 만드는 단계입니다.
+        </p>
+      </section>
+
+      <section class="setup-grid">
+        <article class="panel setup-overview">
+          <div class="panel-head">
+            <div>
+              <h2>Setup Studio</h2>
+              <p class="muted">
+                Local-only JSON editors. These files stay in <code>user_data</code> and are not pushed.
+              </p>
+            </div>
+            <div class="button-row compact">
+              <button id="setup-import-btn" class="ghost small">기존 Grok 가져오기</button>
+              <button id="setup-refresh-btn" class="ghost small">셋업 새로고침</button>
+            </div>
+          </div>
+          <div id="setup-summary" class="mini-card"></div>
+        </article>
+
+        <article class="panel">
+          <div class="panel-head">
+            <div>
+              <h2>AI JSON</h2>
+              <p id="setup-profile-path" class="path-copy">profile path pending</p>
+            </div>
+            <button id="save-profile-btn" class="primary small">AI 저장</button>
+          </div>
+          <label class="field-label" for="profile-json-editor">Local AI profile JSON</label>
+          <textarea
+            id="profile-json-editor"
+            class="code-editor"
+            spellcheck="false"
+            placeholder="AI profile JSON will appear here."
+          ></textarea>
+        </article>
+
+        <article class="panel">
+          <div class="panel-head">
+            <div>
+              <h2>MCP JSON</h2>
+              <p id="setup-server-path" class="path-copy">server path pending</p>
+            </div>
+            <button id="save-server-btn" class="primary small">MCP 저장</button>
+          </div>
+          <label class="field-label" for="server-json-editor">Local MCP server JSON</label>
+          <textarea
+            id="server-json-editor"
+            class="code-editor"
+            spellcheck="false"
+            placeholder="MCP server JSON will appear here."
+          ></textarea>
+        </article>
+      </section>
+
+      <section id="chat-log" class="chat-log"></section>
+
+      <section class="composer-card">
+        <label class="field-label" for="message-input">Message</label>
+        <textarea
+          id="message-input"
+          placeholder="메시지를 입력하세요. 예: 오늘 미국 증시 핵심 뉴스 요약해줘"
+        ></textarea>
+        <div class="button-row">
+          <button id="send-btn" class="primary">보내기</button>
+        </div>
+      </section>
+    </main>
+
+    <aside class="inspector">
+      <section class="panel">
+        <h2>Connected Tools</h2>
+        <div id="tool-list" class="tool-list"></div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head">
+          <h2>Manual Tool Test</h2>
+          <button id="run-tool-btn" class="ghost small">실행</button>
+        </div>
+        <label class="field-label" for="tool-select">Tool</label>
+        <select id="tool-select"></select>
+        <label class="field-label" for="tool-args">JSON arguments</label>
+        <textarea id="tool-args" class="tool-args" spellcheck="false">{}</textarea>
+        <pre id="tool-result" class="tool-result">수동 실행 결과가 여기에 표시됩니다.</pre>
+      </section>
+
+      <section class="panel">
+        <h2>Recent Tool Events</h2>
+        <div id="tool-events" class="event-list"></div>
+      </section>
+    </aside>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+  <script src="app.js"></script>
+</body>
+</html>

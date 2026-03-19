@@ -1,0 +1,16 @@
+{
+  "schema_version": "1.0",
+  "id": "xai-grok-general",
+  "label": "Grok General",
+  "description": "Starter xAI Grok profile for the desktop workspace.",
+  "provider": "xai",
+  "model": "grok-4-1-fast-non-reasoning",
+  "api_key_env": "XAI_API_KEY",
+  "base_url_env": "GROK_BASE_URL",
+  "system_prompt": "You are Lim Workspace, a practical desktop AI assistant. Use connected MCP tools when they help.",
+  "temperature": 0.2,
+  "tool_mode": "auto",
+  "max_output_tokens": 2048,
+  "visible_in_launcher": true,
+  "enabled": false
+}
