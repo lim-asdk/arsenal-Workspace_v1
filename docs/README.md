@@ -18,6 +18,7 @@ This folder is for public-facing documentation intended for GitHub publication.
 
 - product overview
 - quick start
+- launch modes and verification guide
 - marketing or positioning notes
 - public release checklist
 - security and contribution policy from the repository root

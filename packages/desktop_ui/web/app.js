@@ -1,10 +1,14 @@
 const state = {
   data: null,
   setup: null,
+  health: null,
+  bridge: null,
   bootstrapDone: false,
 };
 
 const els = {
+  launchBadge: document.getElementById("launch-badge"),
+  launchCopy: document.getElementById("launch-copy"),
   profileSelect: document.getElementById("profile-select"),
   serverSelect: document.getElementById("server-select"),
   profileSummary: document.getElementById("profile-summary"),
@@ -26,24 +30,23 @@ const els = {
   serverEditor: document.getElementById("server-json-editor"),
 };
 
-function getApi() {
-  return window.pywebview?.api;
-}
-
-async function waitForApi(maxWaitMs = 10000) {
-  const started = Date.now();
-  while (Date.now() - started < maxWaitMs) {
-    const api = getApi();
-    if (api) {
-      return api;
-    }
-    await sleep(150);
-  }
-  throw new Error("pywebview API did not become ready in time.");
-}
-
 function sleep(ms) {
   return new Promise((resolve) => window.setTimeout(resolve, ms));
+}
+
+function showToast(message, kind = "info") {
+  els.toast.textContent = message;
+  els.toast.className = `toast ${kind}`;
+  window.setTimeout(() => {
+    els.toast.className = "toast hidden";
+  }, 2800);
+}
+
+function escapeHtml(value) {
+  return String(value)
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;");
 }
 
 async function protect(action, fallbackMessage) {
@@ -55,30 +58,165 @@ async function protect(action, fallbackMessage) {
   }
 }
 
-function showToast(message, kind = "info") {
-  els.toast.textContent = message;
-  els.toast.className = `toast ${kind}`;
-  window.setTimeout(() => {
-    els.toast.className = "toast hidden";
-  }, 2800);
+function createPywebviewBridge(api) {
+  return {
+    kind: "desktop",
+    async get_health() {
+      if (typeof api.get_health === "function") {
+        return await api.get_health();
+      }
+      return {
+        status: "ok",
+        launch_mode: "desktop",
+        launch_label: "Desktop v0.1",
+        transport: "pywebview",
+      };
+    },
+    get_bootstrap_state: (...args) => api.get_bootstrap_state(...args),
+    refresh_state: (...args) => api.refresh_state(...args),
+    set_active_profile: (...args) => api.set_active_profile(...args),
+    connect_server: (...args) => api.connect_server(...args),
+    disconnect_server: (...args) => api.disconnect_server(...args),
+    test_server: (...args) => api.test_server(...args),
+    test_profile: (...args) => api.test_profile(...args),
+    send_message: (...args) => api.send_message(...args),
+    clear_conversation: (...args) => api.clear_conversation(...args),
+    get_setup_bundle: (...args) => api.get_setup_bundle(...args),
+    save_profile_json: (...args) => api.save_profile_json(...args),
+    save_server_json: (...args) => api.save_server_json(...args),
+    import_legacy_grok_profile: (...args) => api.import_legacy_grok_profile(...args),
+    call_tool: (...args) => api.call_tool(...args),
+  };
 }
 
-function render() {
-  if (!state.data) {
-    return;
+function createHttpBridge(baseUrl) {
+  async function request(path, options = {}) {
+    const response = await fetch(`${baseUrl}${path}`, {
+      headers: {
+        "Content-Type": "application/json",
+      },
+      ...options,
+    });
+
+    const text = await response.text();
+    const payload = text ? JSON.parse(text) : {};
+    if (!response.ok) {
+      throw new Error(payload.message || payload.detail || `HTTP ${response.status}`);
+    }
+    return payload;
   }
 
-  renderProfiles();
-  renderServers();
-  renderChat();
-  renderTools();
-  renderToolEvents();
-  renderPaths();
-  renderSetup();
-  renderStatus();
-  window.__limWorkspaceReady = true;
-  window.__limWorkspaceState = state.data;
-  window.__limWorkspaceSetup = state.setup;
+  return {
+    kind: "browser",
+    get_health: () => request("/api/health"),
+    get_bootstrap_state: () => request("/api/bootstrap-state"),
+    refresh_state: () => request("/api/refresh-state", { method: "POST", body: "{}" }),
+    set_active_profile: (profileId) =>
+      request("/api/profiles/active", {
+        method: "POST",
+        body: JSON.stringify({ profile_id: profileId }),
+      }),
+    connect_server: (serverId) => request(`/api/servers/${encodeURIComponent(serverId)}/connect`, {
+      method: "POST",
+      body: "{}",
+    }),
+    disconnect_server: (serverId) => request(`/api/servers/${encodeURIComponent(serverId)}/disconnect`, {
+      method: "POST",
+      body: "{}",
+    }),
+    test_server: (serverId) => request(`/api/servers/${encodeURIComponent(serverId)}/test`, {
+      method: "POST",
+      body: "{}",
+    }),
+    test_profile: (profileId) => request(`/api/profiles/${encodeURIComponent(profileId)}/test`, {
+      method: "POST",
+      body: "{}",
+    }),
+    send_message: (text) =>
+      request("/api/chat/send", {
+        method: "POST",
+        body: JSON.stringify({ text }),
+      }),
+    clear_conversation: () => request("/api/chat/clear", { method: "POST", body: "{}" }),
+    get_setup_bundle: (profileId, serverId) => {
+      const query = new URLSearchParams();
+      if (profileId) {
+        query.set("profile_id", profileId);
+      }
+      if (serverId) {
+        query.set("server_id", serverId);
+      }
+      const suffix = query.toString() ? `?${query.toString()}` : "";
+      return request(`/api/setup-bundle${suffix}`);
+    },
+    save_profile_json: (jsonText) =>
+      request("/api/setup/profile-json", {
+        method: "POST",
+        body: JSON.stringify({ json_text: jsonText }),
+      }),
+    save_server_json: (serverId, jsonText) =>
+      request("/api/setup/server-json", {
+        method: "POST",
+        body: JSON.stringify({ server_id: serverId, json_text: jsonText }),
+      }),
+    import_legacy_grok_profile: () =>
+      request("/api/setup/import-legacy-grok", { method: "POST", body: "{}" }),
+    call_tool: (toolName, argumentsText, serverId) =>
+      request("/api/tools/call", {
+        method: "POST",
+        body: JSON.stringify({
+          tool_name: toolName,
+          arguments_text: argumentsText,
+          server_id: serverId || null,
+        }),
+      }),
+  };
+}
+
+function getCandidateBridge() {
+  if (window.pywebview?.api) {
+    return createPywebviewBridge(window.pywebview.api);
+  }
+
+  if (window.location.protocol.startsWith("http")) {
+    if (!window.__limWorkspaceHttpBridge) {
+      window.__limWorkspaceHttpBridge = createHttpBridge(window.location.origin);
+    }
+    return window.__limWorkspaceHttpBridge;
+  }
+
+  return null;
+}
+
+async function waitForApi(maxWaitMs = 10000) {
+  if (state.bridge) {
+    return state.bridge;
+  }
+
+  const started = Date.now();
+  while (Date.now() - started < maxWaitMs) {
+    const bridge = getCandidateBridge();
+    if (bridge) {
+      state.bridge = bridge;
+      return bridge;
+    }
+    await sleep(150);
+  }
+  throw new Error("Workspace bridge did not become ready in time.");
+}
+
+function renderLaunchInfo() {
+  const health = state.health || {};
+  const launchMode = health.launch_mode || (state.bridge?.kind === "browser" ? "browser-server" : "desktop");
+  const isBrowser = launchMode === "browser-server";
+  const launchLabel = health.launch_label || (isBrowser ? "Browser v0.1" : "Desktop v0.1");
+  const launchCopy = isBrowser
+    ? `Chrome / Browser launcher ready at ${health.server_url || window.location.origin}`
+    : "Embedded desktop shell running through pywebview.";
+
+  els.launchBadge.textContent = launchLabel;
+  els.launchCopy.textContent = launchCopy;
+  document.title = isBrowser ? "Lim Workspace Browser" : "Lim Workspace Desktop";
 }
 
 function renderProfiles() {
@@ -289,35 +427,26 @@ function setEditorValue(editor, value) {
   }
 }
 
-function escapeHtml(value) {
-  return String(value)
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;");
-}
-
-async function bootstrap() {
-  if (state.bootstrapDone) {
+function render() {
+  if (!state.data) {
     return;
   }
 
-  const result = await protect(async () => {
-    const api = await waitForApi();
-    const serverId = els.serverSelect.value || undefined;
-    const [bootstrapState, setupBundle] = await Promise.all([
-      api.get_bootstrap_state(),
-      api.get_setup_bundle(undefined, serverId),
-    ]);
-    return { bootstrapState, setupBundle };
-  }, "초기 로딩에 실패했습니다.");
-  if (!result) {
-    return;
-  }
-  state.data = result.bootstrapState;
-  state.setup = result.setupBundle;
-  state.bootstrapDone = true;
-  render();
-  showToast("Lim Workspace desktop is ready.", "success");
+  renderLaunchInfo();
+  renderProfiles();
+  renderServers();
+  renderChat();
+  renderTools();
+  renderToolEvents();
+  renderPaths();
+  renderSetup();
+  renderStatus();
+
+  window.__limWorkspaceReady = true;
+  window.__limWorkspaceState = state.data;
+  window.__limWorkspaceSetup = state.setup;
+  window.__limWorkspaceHealth = state.health;
+  window.__limWorkspaceBridgeMode = state.health?.launch_mode || state.bridge?.kind || "unknown";
 }
 
 async function refreshSetupBundle() {
@@ -332,15 +461,48 @@ async function refreshSetupBundle() {
   }
 }
 
+async function bootstrap() {
+  if (state.bootstrapDone) {
+    return;
+  }
+
+  const result = await protect(async () => {
+    const api = await waitForApi();
+    const serverId = els.serverSelect.value || undefined;
+    const [health, bootstrapState, setupBundle] = await Promise.all([
+      api.get_health(),
+      api.get_bootstrap_state(),
+      api.get_setup_bundle(undefined, serverId),
+    ]);
+    return { health, bootstrapState, setupBundle };
+  }, "초기 로딩에 실패했습니다.");
+
+  if (!result) {
+    return;
+  }
+
+  state.health = result.health;
+  state.data = result.bootstrapState;
+  state.setup = result.setupBundle;
+  state.bootstrapDone = true;
+  render();
+  showToast("Lim Workspace is ready.", "success");
+}
+
 async function refreshAll() {
   const result = await protect(async () => {
     const api = await waitForApi();
-    return await api.refresh_state();
+    const [health, refreshed] = await Promise.all([
+      api.get_health(),
+      api.refresh_state(),
+    ]);
+    return { health, refreshed };
   }, "JSON 설정을 다시 불러오지 못했습니다.");
   if (!result) {
     return;
   }
-  state.data = result;
+  state.health = result.health;
+  state.data = result.refreshed;
   delete els.profileEditor.dataset.userEdited;
   delete els.serverEditor.dataset.userEdited;
   await refreshSetupBundle();

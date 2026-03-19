@@ -1,6 +1,9 @@
 openai
 mcp
 pywebview
+fastapi
+uvicorn
+websockets
 pandas
 yfinance
 pyyaml

@@ -12,6 +12,7 @@ Recommended public docs include:
 
 - product overview
 - quick start guide
+- launch modes and verification guide
 - feature pages
 - AI and MCP setup guides
 - product positioning notes

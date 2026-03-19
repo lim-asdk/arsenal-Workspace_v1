@@ -32,6 +32,19 @@ class LimWorkspaceDesktopAPI:
     def get_bootstrap_state(self) -> Dict[str, Any]:
         return self._build_state()
 
+    def get_health(self) -> Dict[str, Any]:
+        return self._build_health()
+
+    def build_health(
+        self,
+        launch_mode: str = "desktop",
+        server_url: str = "",
+    ) -> Dict[str, Any]:
+        return self._build_health(launch_mode, server_url)
+
+    def shutdown(self) -> None:
+        self._mcp_manager.disconnect_all()
+
     def refresh_state(self) -> Dict[str, Any]:
         self.reload_runtime()
         return self._build_state()
@@ -236,6 +249,21 @@ class LimWorkspaceDesktopAPI:
                 "local_mcp": str(self._paths.user_mcp_dir),
             },
             "setup": self._build_setup_summary(),
+        }
+
+    def _build_health(
+        self,
+        launch_mode: str = "desktop",
+        server_url: str = "",
+    ) -> Dict[str, Any]:
+        label = "Browser v0.1" if launch_mode == "browser-server" else "Desktop v0.1"
+        return {
+            "status": "ok",
+            "app_name": "Lim Workspace",
+            "launch_mode": launch_mode,
+            "launch_label": label,
+            "server_url": server_url,
+            "has_active_profile": bool(self._active_profile_id),
         }
 
     def _pick_default_profile(self) -> Optional[AIProfile]:
