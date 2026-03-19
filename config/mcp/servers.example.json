@@ -1,0 +1,39 @@
+{
+  "servers": [
+    {
+      "id": "local-finance-tools",
+      "label": "Local Finance Tools",
+      "description": "Example local MCP server launched by command line.",
+      "enabled": false,
+      "transport": "stdio",
+      "command": "python",
+      "args": [
+        "servers/finance_mcp_server.py"
+      ],
+      "startup_timeout_seconds": 20,
+      "env": {
+        "API_KEY_ENV": "CUSTOM_PROVIDER_API_KEY"
+      }
+    },
+    {
+      "id": "remote-docs-tools",
+      "label": "Remote Docs Tools",
+      "description": "Example remote HTTP MCP endpoint.",
+      "enabled": false,
+      "transport": "http",
+      "url": "https://example.com/mcp",
+      "request_timeout_seconds": 30,
+      "headers_env": {
+        "Authorization": "CUSTOM_PROVIDER_API_KEY"
+      }
+    },
+    {
+      "id": "streaming-tool-bus",
+      "label": "Streaming Tool Bus",
+      "description": "Example streaming SSE MCP endpoint.",
+      "enabled": false,
+      "transport": "sse",
+      "url": "https://example.com/mcp/sse"
+    }
+  ]
+}

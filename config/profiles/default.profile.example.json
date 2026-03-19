@@ -1,0 +1,15 @@
+{
+  "id": "general-assistant",
+  "label": "General Assistant",
+  "description": "Default AI assistant profile for everyday chat.",
+  "provider": "openai",
+  "model": "your-default-model-id",
+  "api_key_env": "OPENAI_API_KEY",
+  "base_url_env": "OPENAI_BASE_URL",
+  "system_prompt": "You are a helpful desktop AI assistant.",
+  "temperature": 0.3,
+  "tool_mode": "auto",
+  "max_output_tokens": 2048,
+  "visible_in_launcher": true,
+  "enabled": true
+}
