@@ -5,6 +5,7 @@ import asyncio
 import json
 import shutil
 import subprocess
+import sys
 import time
 from pathlib import Path
 from typing import Any, Dict, Optional
@@ -297,6 +298,10 @@ def main() -> None:
     browser_path = resolve_browser(args.browser_path)
     debug_port = args.debug_port or pick_free_port()
     results = asyncio.run(run_regression(args.url, browser_path, debug_port, args.headless))
+    try:
+        sys.stdout.reconfigure(encoding="utf-8")
+    except Exception:
+        pass
     print(json.dumps(results, ensure_ascii=False, indent=2))
 
 

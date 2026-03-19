@@ -8,6 +8,7 @@ import os
 import shutil
 import socket
 import subprocess
+import sys
 import time
 import urllib.error
 import urllib.parse
@@ -265,6 +266,10 @@ def main() -> None:
     browser_path = resolve_browser(args.browser_path)
     debug_port = args.debug_port or pick_free_port()
     results = asyncio.run(run_smoke(args.url, browser_path, debug_port, args.headless))
+    try:
+        sys.stdout.reconfigure(encoding="utf-8")
+    except Exception:
+        pass
     print(json.dumps(results, ensure_ascii=False, indent=2))
 
 

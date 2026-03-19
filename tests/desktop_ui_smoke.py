@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import sys
 import threading
 import time
 from pathlib import Path
@@ -119,6 +120,10 @@ def run_desktop_smoke() -> Dict[str, Any]:
 
 def main() -> None:
     results = run_desktop_smoke()
+    try:
+        sys.stdout.reconfigure(encoding="utf-8")
+    except Exception:
+        pass
     print(json.dumps(results, ensure_ascii=False, indent=2))
 
 
