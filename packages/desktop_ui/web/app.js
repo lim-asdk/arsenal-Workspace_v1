@@ -279,7 +279,7 @@ function renderServers() {
     <div class="stat-line"><span>Status</span><strong>${escapeHtml(selected.status)}</strong></div>
     <div class="stat-line"><span>Transport</span><strong>${escapeHtml(selected.transport)}</strong></div>
     <div class="stat-line"><span>Tools</span><strong>${selected.tool_count}</strong></div>
-    <div class="stat-line"><span>Source</span><strong>${escapeHtml(selected.source_path)}</strong></div>
+    <div class="stat-line"><span>Source</span><strong>${escapeHtml(selected.display_source_path || selected.source_path)}</strong></div>
     ${selected.error_message ? `<p class="error-text">${escapeHtml(selected.error_message)}</p>` : ""}
   `;
 }
@@ -396,14 +396,33 @@ function renderSetup() {
   }
 
   const summary = state.data?.setup || {};
+  const warnings = state.data?.config_warnings || [];
+  const warningHtml = warnings.length
+    ? `
+      <div class="warning-block">
+        <p class="warning-title">Config Warnings</p>
+        ${warnings
+          .map(
+            (warning) => `
+              <p class="warning-text">
+                <strong>${escapeHtml(warning.display_path || warning.path || "unknown")}</strong><br>
+                ${escapeHtml(warning.message || "Unknown configuration warning")}
+              </p>
+            `
+          )
+          .join("")}
+      </div>
+    `
+    : "";
   els.setupSummary.innerHTML = `
     <div class="stat-line"><span>Profile File</span><strong>${escapeHtml(summary.profile_path || "없음")}</strong></div>
     <div class="stat-line"><span>MCP File</span><strong>${escapeHtml(summary.server_path || "없음")}</strong></div>
     <div class="stat-line"><span>Legacy Import</span><strong>${summary.legacy_import_available ? "Available" : "Unavailable"}</strong></div>
+    ${warningHtml}
   `;
 
-  els.setupProfilePath.textContent = setup.profile?.path || "No profile JSON loaded";
-  els.setupServerPath.textContent = setup.server?.path || "No MCP JSON loaded";
+  els.setupProfilePath.textContent = setup.profile?.display_path || setup.profile?.path || "No profile JSON loaded";
+  els.setupServerPath.textContent = setup.server?.display_path || setup.server?.path || "No MCP JSON loaded";
 
   setEditorValue(els.profileEditor, setup.profile?.json_text || "");
   setEditorValue(els.serverEditor, setup.server?.json_text || "");

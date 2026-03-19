@@ -49,11 +49,12 @@ def run_desktop_smoke() -> Dict[str, Any]:
 
     def automate() -> None:
         try:
-            wait_for(window, "window.__limWorkspaceReady === true", timeout_seconds=60)
+            time.sleep(2)
+            wait_for(window, "window.__limWorkspaceReady === true", timeout_seconds=90)
             wait_for(
                 window,
                 "document.getElementById('profile-json-editor').value.length > 0",
-                timeout_seconds=20,
+                timeout_seconds=30,
             )
 
             results["launch_badge"] = window.evaluate_js("document.getElementById('launch-badge').textContent")

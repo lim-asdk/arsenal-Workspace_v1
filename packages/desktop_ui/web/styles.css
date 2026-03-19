@@ -309,6 +309,27 @@ textarea {
   white-space: pre-wrap;
 }
 
+.warning-block {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.warning-title {
+  margin: 0 0 10px;
+  color: #ffd796;
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.warning-text {
+  margin: 10px 0 0;
+  color: #ffd9a1;
+  line-height: 1.5;
+  white-space: pre-wrap;
+}
+
 .toast {
   position: fixed;
   right: 22px;

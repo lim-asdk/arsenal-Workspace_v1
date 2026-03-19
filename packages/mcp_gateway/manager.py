@@ -74,6 +74,7 @@ class ManagedMcpSession:
             "error_message": self.error_message,
             "tool_count": len(self.tools),
             "source_path": self.config.source_path,
+            "display_source_path": self.config.display_source_path,
         }
 
     def call_tool_sync(self, tool_name: str, arguments: Dict[str, Any]) -> Dict[str, Any]:
@@ -204,6 +205,7 @@ class McpWorkspaceManager:
                 "error_message": "",
                 "tool_count": 0,
                 "source_path": config.source_path,
+                "display_source_path": config.display_source_path,
             }
         session.stop()
         return session.summary()
@@ -230,6 +232,7 @@ class McpWorkspaceManager:
                         "error_message": "",
                         "tool_count": 0,
                         "source_path": config.source_path,
+                        "display_source_path": config.display_source_path,
                     }
                 )
         return states

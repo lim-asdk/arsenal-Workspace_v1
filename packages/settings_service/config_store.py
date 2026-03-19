@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import sys
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional
@@ -9,11 +10,29 @@ from packages.settings_service.env_loader import EnvLoader
 from packages.settings_service.models import AIProfile, MCPServerConfig
 from packages.settings_service.paths import WorkspacePaths
 
+logger = logging.getLogger("LimWorkspace.ConfigStore")
+
 
 class ConfigStore:
     def __init__(self, paths: WorkspacePaths, env_loader: EnvLoader):
         self.paths = paths
         self.env_loader = env_loader
+        self._warnings: List[Dict[str, str]] = []
+
+    def clear_warnings(self) -> None:
+        self._warnings = []
+
+    def get_warnings(self) -> List[Dict[str, str]]:
+        return list(self._warnings)
+
+    def to_display_path(self, path: Path | str | None) -> str:
+        if not path:
+            return ""
+        candidate = Path(path)
+        try:
+            return str(candidate.resolve().relative_to(self.paths.repo_root.resolve()))
+        except Exception:
+            return candidate.name or str(candidate)
 
     def load_profiles(self) -> List[AIProfile]:
         merged: Dict[str, AIProfile] = {}
@@ -124,8 +143,10 @@ class ConfigStore:
 
         required = ["id", "label", "provider", "model"]
         if any(not data.get(field) for field in required):
+            self._add_warning(path, "AI profile JSON is missing one or more required fields.")
             return None
         if not data.get("api_key") and not data.get("api_key_env"):
+            self._add_warning(path, "AI profile JSON needs either 'api_key' or 'api_key_env'.")
             return None
 
         profile = AIProfile(
@@ -146,6 +167,7 @@ class ConfigStore:
             max_output_tokens=int(data.get("max_output_tokens", 2048)),
             visible_in_launcher=bool(data.get("visible_in_launcher", True)),
             source_path=str(path),
+            display_source_path=self.to_display_path(path),
             extra={
                 key: value
                 for key, value in data.items()
@@ -182,10 +204,15 @@ class ConfigStore:
             server_entries = [data]
 
         result: List[MCPServerConfig] = []
-        for item in server_entries:
+        for index, item in enumerate(server_entries, start=1):
             if not isinstance(item, dict):
+                self._add_warning(path, f"MCP server entry #{index} is not a JSON object.")
                 continue
             if any(not item.get(field) for field in ("id", "label", "transport")):
+                self._add_warning(
+                    path,
+                    f"MCP server entry #{index} is missing one or more required fields: id, label, transport.",
+                )
                 continue
 
             result.append(
@@ -217,14 +244,26 @@ class ConfigStore:
                     startup_timeout_seconds=int(item.get("startup_timeout_seconds", 20)),
                     request_timeout_seconds=int(item.get("request_timeout_seconds", 30)),
                     source_path=str(path),
+                    display_source_path=self.to_display_path(path),
                 )
             )
 
         return result
 
-    @staticmethod
-    def _load_json(path: Path) -> Optional[Dict[str, Any]]:
+    def _load_json(self, path: Path) -> Optional[Dict[str, Any]]:
         try:
             return json.loads(path.read_text(encoding="utf-8"))
-        except Exception:
+        except Exception as exc:
+            self._add_warning(path, f"Invalid JSON: {exc}")
             return None
+
+    def _add_warning(self, path: Path, message: str) -> None:
+        display_path = self.to_display_path(path)
+        self._warnings.append(
+            {
+                "path": str(path),
+                "display_path": display_path,
+                "message": message,
+            }
+        )
+        logger.warning("%s: %s", display_path, message)

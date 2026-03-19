@@ -126,11 +126,13 @@ class LimWorkspaceDesktopAPI:
             "profile": {
                 "id": profile.id if profile else None,
                 "path": profile.source_path if profile else "",
+                "display_path": profile.display_source_path if profile else "",
                 "json_text": self._read_text(Path(profile.source_path)) if profile else "",
             },
             "server": {
                 "id": server["id"] if server else None,
                 "path": server["source_path"] if server else "",
+                "display_path": server.get("display_source_path", "") if server else "",
                 "json_text": self._read_text(Path(server["source_path"])) if server else "",
             },
         }
@@ -218,6 +220,7 @@ class LimWorkspaceDesktopAPI:
 
     def reload_runtime(self) -> None:
         self._env_loader.reload()
+        self._config_store.clear_warnings()
         self._profiles = self._config_store.load_profiles()
         server_configs = self._config_store.load_servers()
         self._mcp_manager.set_configs(server_configs)
@@ -242,11 +245,12 @@ class LimWorkspaceDesktopAPI:
             "tools": self._mcp_manager.get_tool_payloads(),
             "messages": self._messages,
             "tool_events": self._tool_events[-20:],
+            "config_warnings": self._config_store.get_warnings()[-20:],
             "config_paths": {
-                "public_profiles": str(self._paths.public_profile_dir),
-                "public_mcp": str(self._paths.public_mcp_dir),
-                "local_profiles": str(self._paths.user_profile_dir),
-                "local_mcp": str(self._paths.user_mcp_dir),
+                "public_profiles": self._config_store.to_display_path(self._paths.public_profile_dir),
+                "public_mcp": self._config_store.to_display_path(self._paths.public_mcp_dir),
+                "local_profiles": self._config_store.to_display_path(self._paths.user_profile_dir),
+                "local_mcp": self._config_store.to_display_path(self._paths.user_mcp_dir),
             },
             "setup": self._build_setup_summary(),
         }
@@ -318,8 +322,8 @@ class LimWorkspaceDesktopAPI:
         profile = self._get_active_profile() if self._active_profile_id else None
         primary_server = self._get_primary_server()
         return {
-            "profile_path": profile.source_path if profile else "",
-            "server_path": primary_server["source_path"] if primary_server else "",
+            "profile_path": profile.display_source_path if profile else "",
+            "server_path": primary_server.get("display_source_path", "") if primary_server else "",
             "legacy_import_available": self._find_legacy_grok_config() is not None,
         }
 
@@ -368,7 +372,14 @@ class LimWorkspaceDesktopAPI:
         servers = data.get("servers", [])
         if not servers:
             raise ValueError("Server JSON needs a non-empty 'servers' list.")
-        first = servers[0]
-        for field in ("id", "label", "transport"):
-            if not first.get(field):
-                raise ValueError(f"Server JSON is missing '{field}'.")
+        seen_ids: set[str] = set()
+        for index, item in enumerate(servers, start=1):
+            if not isinstance(item, dict):
+                raise ValueError(f"Server JSON entry #{index} must be an object.")
+            for field in ("id", "label", "transport"):
+                if not item.get(field):
+                    raise ValueError(f"Server JSON entry #{index} is missing '{field}'.")
+            server_id = str(item["id"])
+            if server_id in seen_ids:
+                raise ValueError(f"Server JSON contains a duplicate id: '{server_id}'.")
+            seen_ids.add(server_id)

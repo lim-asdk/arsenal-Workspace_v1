@@ -23,6 +23,7 @@ class AIProfile:
     max_output_tokens: int = 2048
     visible_in_launcher: bool = True
     source_path: str = ""
+    display_source_path: str = ""
     resolved_api_key: str = ""
     resolved_base_url: Optional[str] = None
     extra: Dict[str, Any] = field(default_factory=dict)
@@ -49,6 +50,7 @@ class AIProfile:
             "resolved_base_url": self.resolved_base_url,
             "has_api_key": self.has_api_key,
             "source_path": self.source_path,
+            "display_source_path": self.display_source_path,
         }
         data.update(self.extra)
         return data
@@ -74,6 +76,7 @@ class MCPServerConfig:
     startup_timeout_seconds: int = 20
     request_timeout_seconds: int = 30
     source_path: str = ""
+    display_source_path: str = ""
 
     def summary_dict(self) -> Dict[str, Any]:
         return {
@@ -83,4 +86,5 @@ class MCPServerConfig:
             "enabled": self.enabled,
             "description": self.description,
             "source_path": self.source_path,
+            "display_source_path": self.display_source_path,
         }
