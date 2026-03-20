@@ -1,13 +1,13 @@
 # Public Documentation Hub
 
-This folder contains the public-facing docs intended for GitHub publication.
+This folder contains the public docs for the developer-first `Lim Workspace` skeleton.
 
 ## Goals
 
-- help general users understand the product quickly
-- help developers evaluate the architecture and setup
-- help search engines and AI systems identify the project clearly
-- present `Lim Workspace` like a polished public product
+- help developers understand the setup model quickly
+- help visitors see the launcher and extension points without reading source first
+- help search engines and AI systems identify the repo accurately
+- keep the public story short, practical, and safe to publish
 
 ## Language Strategy
 
@@ -21,6 +21,7 @@ This folder contains the public-facing docs intended for GitHub publication.
 - [English public release checklist](en/PUBLIC_RELEASE_CHECKLIST.md)
 - [Korean docs hub](ko/README.md)
 - [launcher hub](../ui_launchers/README.md)
+- [root README](../README.md)
 - [root trust docs](../SECURITY.md), [CONTRIBUTING.md](../CONTRIBUTING.md), and [CHANGELOG.md](../CHANGELOG.md)
 
 ## Publication Rule
@@ -34,4 +35,4 @@ Do not place these here:
 - sensitive product decisions
 - personal paths, keys, or deployment details
 
-Internal-only material belongs in `docs_internal/`, which is excluded from Git.
+Internal-only material belongs in `docs_internal/`, which is excluded from Git and not part of the public docs set.

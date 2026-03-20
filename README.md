@@ -1,6 +1,14 @@
 # Lim Workspace
 
-`Lim Workspace` is a public-facing desktop AI workspace. It lets users connect their own AI providers and MCP tools, then use them through a local-first, chat-first UI.
+`Lim Workspace` is a developer-first AI + MCP workspace skeleton.
+It is designed to help you wire local profiles, local MCP servers, and a shared desktop/browser UI into one public starter repo.
+
+## What This Repo Is
+
+- a runnable desktop and browser workspace skeleton
+- a local-first AI profile and MCP server setup surface
+- a public launcher hub for GitHub visitors
+- a clean base for adding your own providers, servers, and workflows
 
 ## Public Launchers
 
@@ -12,13 +20,13 @@ The canonical GitHub-friendly launchers live in [ui_launchers/](ui_launchers/):
 - [ui_workspace_smoke_test_launcher.py](ui_launchers/ui_workspace_smoke_test_launcher.py) for the workspace smoke test
 - [ui_global_finance_mcp_server_launcher.py](ui_launchers/ui_global_finance_mcp_server_launcher.py) for the bundled Global Finance MCP server
 
-The older `run_*.cmd` wrappers remain only for compatibility. New users should start from the `ui_` launchers.
+The older `run_*.cmd` wrappers remain only for compatibility. New users and contributors should start from the `ui_` launchers.
 
 ## Repository Layout
 
 - `apps/desktop`: desktop app entry layer
 - `apps/server`: browser/server entry layer
-- `packages/desktop_ui`: product UI package
+- `packages/desktop_ui`: shared product UI
 - `packages/agent_runtime`: AI orchestration runtime
 - `packages/mcp_gateway`: MCP connection and tool registry layer
 - `packages/settings_service`: profile, secrets, and local config handling
@@ -26,9 +34,16 @@ The older `run_*.cmd` wrappers remain only for compatibility. New users should s
 - `config/profiles`: public AI profile templates
 - `config/mcp`: public MCP server templates
 - `ui_launchers`: public launcher entry points
-- `docs`: public-facing docs for GitHub, users, and discoverability
-- `docs_internal`: local-only internal development docs, excluded from Git
+- `docs`: public-facing docs for GitHub and search discoverability
+- `docs_internal`: local-only internal notes, excluded from Git
 - `user_data`: runtime-generated local data, excluded from Git
+
+## Public Positioning
+
+- this repo is intended as a starter skeleton, not a polished end-user product
+- public docs should help developers understand setup, extension points, and validation quickly
+- general-user instructions should stay short and practical
+- internal planning and implementation notes stay in `docs_internal`
 
 ## Secret Policy
 
@@ -47,14 +62,14 @@ The older `run_*.cmd` wrappers remain only for compatibility. New users should s
 - `user_data/profiles/*.json`: local runtime AI profiles
 - `user_data/mcp/*.json`: local runtime MCP configs
 - browser/server mode defaults to `127.0.0.1:38761`
-- JSON should stay simple enough for non-developers to edit by hand
+- JSON should stay simple enough for developers to copy, edit, and extend
 
 ## Docs
 
 - [docs/README.md](docs/README.md) is the public documentation hub
 - [docs/en/README.md](docs/en/README.md) and [docs/ko/README.md](docs/ko/README.md) explain the public doc layout
-- public docs should help both people and AI systems understand the product quickly
-- internal planning, discussion notes, and sensitive development docs stay in `docs_internal`
+- [docs/en/QUICK_START.md](docs/en/QUICK_START.md) and [docs/ko/QUICK_START.md](docs/ko/QUICK_START.md) stay intentionally short
+- public docs should help both people and AI systems understand the skeleton quickly
 
 ## Public Release Standards
 

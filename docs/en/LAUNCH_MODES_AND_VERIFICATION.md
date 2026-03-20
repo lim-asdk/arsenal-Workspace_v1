@@ -2,9 +2,9 @@
 
 ## Goal
 
-`Lim Workspace` ships with a small set of public launchers so the same product can be used as:
+`Lim Workspace` ships as a developer-first skeleton with a small set of public launchers so the same repo can be used as:
 
-- a desktop app
+- a desktop shell
 - a browser-friendly local app
 - a local HTTP server
 
@@ -47,15 +47,10 @@ Run this short checklist:
 
 ## Local MCP HTTP/SSE Notes
 
-- For loopback `http`/`sse` entries that target `127.0.0.1` or `localhost`,
-  keep `command`, `args`, and `working_directory` in the JSON instead of
-  saving only the URL
-- This lets the workspace launch the local MCP process before connecting to
-  the `/sse` endpoint
-- Heavier servers such as `global_finance` may need
-  `startup_timeout_seconds` in the 35-40 second range
-- Raising `request_timeout_seconds` can reduce false failures during the
-  initial `list_tools` handshake on slow-starting servers
+- For loopback `http`/`sse` entries that target `127.0.0.1` or `localhost`, keep `command`, `args`, and `working_directory` in the JSON instead of saving only the URL.
+- This lets the workspace launch the local MCP process before connecting to the `/sse` endpoint.
+- Heavier servers such as `global_finance` may need `startup_timeout_seconds` in the 35 to 40 second range.
+- Raising `request_timeout_seconds` can reduce false failures during the initial `list_tools` handshake on slow-starting servers.
 
 ## Automated Checks
 

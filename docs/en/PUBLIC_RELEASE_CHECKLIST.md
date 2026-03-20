@@ -9,13 +9,13 @@ Use this checklist before publishing `Lim Workspace` to GitHub or any other publ
 - confirm that personal local paths are not left in sample config
 - confirm that `user_data`, logs, and temporary files are not being published
 
-## 2. Documentation Quality
+## 2. Developer-First Positioning
 
-- confirm that visitors can understand the product in a few seconds
-- confirm that `README.md` explains the product, the setup model, and the launcher hub
-- confirm that both Korean and English docs are up to date
+- confirm that visitors can tell this is a starter skeleton, not a polished end-user app
+- confirm that `README.md` explains the repo layout, setup model, and launcher hub
+- confirm that both Korean and English docs stay short and practical
 
-## 3. General-user Setup
+## 3. Setup Clarity
 
 - confirm that basic setup does not require code editing
 - confirm that `.env.example` to `.env` flow is documented clearly
@@ -53,5 +53,5 @@ Use this checklist before publishing `Lim Workspace` to GitHub or any other publ
 ## 8. Final Release Decision
 
 - ask whether the repository is safe to fork as-is
-- ask whether a new user can finish basic setup in about 10 minutes
-- ask whether the repository looks like a real product
+- ask whether a developer can extend it without editing source code for basic setup
+- ask whether the repository looks like a real public skeleton

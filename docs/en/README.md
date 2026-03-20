@@ -1,12 +1,12 @@
-# Lim Workspace Public Docs Hub
+# Lim Workspace English Docs
 
-This folder contains the public English documentation for GitHub and other public channels.
+This folder contains the public English documentation for the developer-first `Lim Workspace` skeleton.
 
 Its goals are:
 
-- help users understand the product quickly
-- help developers evaluate the project clearly
-- help search engines and AI systems identify the product and its purpose
+- help developers understand setup and extension points quickly
+- help visitors find the launcher and validation flow without reading source first
+- help search engines and AI systems identify the project accurately
 
 Recommended public docs include:
 

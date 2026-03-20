@@ -1,24 +1,22 @@
 # Quick Start
 
+This repo is a developer-first skeleton for wiring AI profiles and MCP servers into one shared workspace.
+
 ## 1. Get the project
 
 Clone the repository or download a release package.
 
 ## 2. Set up secrets
 
-Copy `.env.example` to `.env`, then add your own API keys.
+Copy `.env.example` to `.env`, then add your own API keys or private endpoints.
 
-`.env` is mainly for:
-
-- AI provider API keys
-- private tokens
-- sensitive endpoint values
+Keep secrets out of public JSON files.
 
 ## 3. Configure AI profiles
 
 Public templates live in `config/profiles/*.json`, while local runtime files live in `user_data/profiles/*.json`.
 
-Update:
+Useful fields:
 
 - profile name
 - provider
@@ -30,7 +28,7 @@ Update:
 
 Public templates live in `config/mcp/*.json`, while local runtime files live in `user_data/mcp/*.json`.
 
-Update:
+Useful fields:
 
 - server name
 - transport type
@@ -41,7 +39,7 @@ Update:
 
 Use the public launchers in `ui_launchers/`:
 
-- `ui_workspace_desktop_gui_launcher.py`: start the embedded desktop app
+- `ui_workspace_desktop_gui_launcher.py`: start the embedded desktop shell
 - `ui_workspace_browser_mode_launcher.py`: start browser mode and open the local UI
 - `ui_workspace_web_server_launcher.py`: start the local HTTP/API backend only
 - `ui_workspace_smoke_test_launcher.py`: run the workspace smoke test
@@ -57,10 +55,10 @@ After the UI opens, the recommended first pass is:
 5. save the local AI JSON and local MCP JSON once through `Setup Studio`
 6. send one chat request that makes the AI use an MCP tool
 
-This is the fastest way to confirm that the launcher, setup flow, AI runtime, MCP connection, and shared UI are all working together.
+This verifies the launcher, setup flow, AI runtime, MCP connection, and shared UI together.
 
 ## Important Rule
 
 - secrets belong in `.env` or local-only `user_data` JSON
 - normal setup belongs in JSON
-- users should not need to edit source code for basic usage
+- developers should be able to extend the repo without editing source code for basic usage

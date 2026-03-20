@@ -1,6 +1,6 @@
 # UI Launchers
 
-This folder contains the public launcher entry points for `Lim Workspace`.
+This folder contains the public launcher entry points for the developer-first `Lim Workspace` skeleton.
 The file names are intentionally descriptive so GitHub visitors can tell what each launcher does without opening the file first.
 
 ## Launchers
@@ -17,4 +17,4 @@ The file names are intentionally descriptive so GitHub visitors can tell what ea
 
 - The launcher files keep the original entry point in a comment at the top of each script.
 - The older `run_*.cmd` launchers remain only for compatibility with existing local workflows.
-- These launchers are meant to be the public-facing entry points for GitHub users.
+- These launchers are meant to be the public-facing entry points for GitHub visitors and contributors.
