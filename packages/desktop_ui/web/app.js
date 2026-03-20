@@ -4,6 +4,14 @@ const state = {
   health: null,
   bridge: null,
   bootstrapDone: false,
+  bootstrapBusy: false,
+  bootstrapStartedAt: 0,
+  bootstrapAttempts: 0,
+  lastBootstrapError: "",
+  bootstrapRetryTimer: null,
+  runtimeSyncTimer: null,
+  runtimeSyncBusy: false,
+  runtimeSyncStartedAt: 0,
 };
 
 const els = {
@@ -32,6 +40,32 @@ const els = {
 
 function sleep(ms) {
   return new Promise((resolve) => window.setTimeout(resolve, ms));
+}
+
+function withTimeout(promise, timeoutMs, label) {
+  return Promise.race([
+    promise,
+    new Promise((_, reject) => {
+      window.setTimeout(() => {
+        reject(new Error(label));
+      }, timeoutMs);
+    }),
+  ]);
+}
+
+function clearRuntimeSyncTimer() {
+  if (state.runtimeSyncTimer) {
+    window.clearInterval(state.runtimeSyncTimer);
+    state.runtimeSyncTimer = null;
+  }
+  state.runtimeSyncStartedAt = 0;
+}
+
+function clearBootstrapRetryTimer() {
+  if (state.bootstrapRetryTimer) {
+    window.clearTimeout(state.bootstrapRetryTimer);
+    state.bootstrapRetryTimer = null;
+  }
 }
 
 function showToast(message, kind = "info") {
@@ -93,12 +127,21 @@ function createHttpBridge(baseUrl) {
   async function request(path, options = {}) {
     const response = await fetch(`${baseUrl}${path}`, {
       headers: {
+        Accept: "application/json",
         "Content-Type": "application/json",
       },
       ...options,
     });
 
     const text = await response.text();
+    const contentType = response.headers.get("content-type") || "";
+    if (text && !contentType.includes("application/json")) {
+      const preview = text.trim().slice(0, 120);
+      throw new Error(
+        `Workspace API returned non-JSON from ${path} (${response.status} ${response.statusText}). ` +
+          `Body starts with: ${preview}`
+      );
+    }
     const payload = text ? JSON.parse(text) : {};
     if (!response.ok) {
       throw new Error(payload.message || payload.detail || `HTTP ${response.status}`);
@@ -173,9 +216,24 @@ function createHttpBridge(baseUrl) {
   };
 }
 
+function isDesktopShellExpected() {
+  const query = new URLSearchParams(window.location.search);
+  if (query.get("desktop") === "1") {
+    return true;
+  }
+  return window.navigator.userAgent.toLowerCase().includes("pywebview");
+}
+
 function getCandidateBridge() {
   if (window.pywebview?.api) {
     return createPywebviewBridge(window.pywebview.api);
+  }
+
+  // Only browser/server mode should fall back to the HTTP bridge. In the
+  // desktop shell we must wait for pywebview.api instead of calling the page
+  // origin, which can return HTML and look like broken JSON.
+  if (window.pywebview || isDesktopShellExpected()) {
+    return null;
   }
 
   if (window.location.protocol.startsWith("http")) {
@@ -188,9 +246,16 @@ function getCandidateBridge() {
   return null;
 }
 
-async function waitForApi(maxWaitMs = 10000) {
-  if (state.bridge) {
+async function waitForApi(maxWaitMs = 30000) {
+  if (
+    state.bridge &&
+    !(state.bridge.kind === "browser" && isDesktopShellExpected())
+  ) {
     return state.bridge;
+  }
+
+  if (state.bridge?.kind === "browser" && isDesktopShellExpected()) {
+    state.bridge = null;
   }
 
   const started = Date.now();
@@ -205,6 +270,54 @@ async function waitForApi(maxWaitMs = 10000) {
   throw new Error("Workspace bridge did not become ready in time.");
 }
 
+// pywebview desktop calls are more reliable when requested sequentially
+// instead of in parallel during early startup.
+async function loadBootstrapPayload(api, serverId) {
+  const health = await api.get_health();
+  const bootstrapState = await api.get_bootstrap_state();
+  const setupBundle = await api.get_setup_bundle(undefined, serverId);
+  return { health, bootstrapState, setupBundle };
+}
+
+async function loadRuntimeSnapshot(api) {
+  const health = await api.get_health();
+  const bootstrapState = await api.get_bootstrap_state();
+  return { health, bootstrapState };
+}
+
+function getMcpSummaryCounts() {
+  const mcp = state.health?.mcp || {};
+  const serverStates = state.data?.servers || [];
+  const connected = Number.isFinite(mcp.connected_servers)
+    ? mcp.connected_servers
+    : serverStates.filter((server) => server.status === "connected").length;
+  const connecting = Number.isFinite(mcp.connecting_servers)
+    ? mcp.connecting_servers
+    : serverStates.filter((server) => server.status === "connecting").length;
+  const failed = Number.isFinite(mcp.failed_servers)
+    ? mcp.failed_servers
+    : serverStates.filter((server) => server.status === "error").length;
+  const configured = Number.isFinite(mcp.configured_servers)
+    ? mcp.configured_servers
+    : serverStates.length;
+  return { connected, connecting, failed, configured };
+}
+
+function formatMcpSummaryText() {
+  const { configured, connected, connecting, failed } = getMcpSummaryCounts();
+  if (configured <= 0) {
+    return "No MCP servers configured";
+  }
+  const parts = [`${connected} connected`];
+  if (connecting > 0) {
+    parts.push(`${connecting} connecting`);
+  }
+  if (failed > 0) {
+    parts.push(`${failed} failed`);
+  }
+  return parts.join(", ");
+}
+
 function renderLaunchInfo() {
   const health = state.health || {};
   const launchMode = health.launch_mode || (state.bridge?.kind === "browser" ? "browser-server" : "desktop");
@@ -213,10 +326,29 @@ function renderLaunchInfo() {
   const launchCopy = isBrowser
     ? `Chrome / Browser launcher ready at ${health.server_url || window.location.origin}`
     : "Embedded desktop shell running through pywebview.";
+  const mcpSummary = formatMcpSummaryText();
 
   els.launchBadge.textContent = launchLabel;
-  els.launchCopy.textContent = launchCopy;
+  els.launchCopy.textContent = mcpSummary ? `${launchCopy} MCP status: ${mcpSummary}.` : launchCopy;
   document.title = isBrowser ? "Lim Workspace Browser" : "Lim Workspace Desktop";
+}
+
+function renderBootstrapError(message) {
+  els.launchBadge.textContent = "Startup error";
+  els.launchCopy.textContent = message;
+  els.statusPill.textContent = "Startup error";
+  els.chatLog.innerHTML = `
+    <article class="message assistant">
+      <div class="message-meta">System</div>
+      <div class="message-body">${escapeHtml(message)}</div>
+    </article>
+  `;
+}
+
+function renderBootstrapWaiting(message) {
+  els.launchBadge.textContent = "Starting";
+  els.launchCopy.textContent = message;
+  els.statusPill.textContent = "Starting";
 }
 
 function renderProfiles() {
@@ -397,6 +529,8 @@ function renderSetup() {
 
   const summary = state.data?.setup || {};
   const warnings = state.data?.config_warnings || [];
+  const mcp = getMcpSummaryCounts();
+  const failedServers = (state.data?.servers || []).filter((server) => server.status === "error");
   const warningHtml = warnings.length
     ? `
       <div class="warning-block">
@@ -414,10 +548,35 @@ function renderSetup() {
       </div>
     `
     : "";
+  const startupHtml = mcp.connecting > 0 || mcp.failed > 0
+    ? `
+      <div class="warning-block">
+        <p class="warning-title">MCP Startup</p>
+        <p class="warning-text">
+          ${mcp.connected}/${mcp.configured} MCP servers are ready. The workspace stays usable while the remaining servers retry in the background.
+        </p>
+        ${mcp.connecting > 0 ? `<p class="warning-text"><strong>Connecting:</strong> ${mcp.connecting}</p>` : ""}
+        ${failedServers.length
+          ? failedServers
+              .map(
+                (server) => `
+                  <p class="warning-text">
+                    <strong>${escapeHtml(server.label || server.id || "Unknown server")}</strong><br>
+                    ${escapeHtml(server.error_message || "MCP connection failed")}
+                  </p>
+                `
+              )
+              .join("")
+          : ""}
+      </div>
+    `
+    : "";
   els.setupSummary.innerHTML = `
     <div class="stat-line"><span>Profile File</span><strong>${escapeHtml(summary.profile_path || "없음")}</strong></div>
     <div class="stat-line"><span>MCP File</span><strong>${escapeHtml(summary.server_path || "없음")}</strong></div>
     <div class="stat-line"><span>Legacy Import</span><strong>${summary.legacy_import_available ? "Available" : "Unavailable"}</strong></div>
+    <div class="stat-line"><span>MCP Startup</span><strong>${escapeHtml(formatMcpSummaryText())}</strong></div>
+    ${startupHtml}
     ${warningHtml}
   `;
 
@@ -432,12 +591,64 @@ function renderStatus() {
   const active = (state.data.profiles || []).find(
     (profile) => profile.id === state.data.active_profile_id
   );
-  const connectedServers = (state.data.servers || []).filter(
-    (server) => server.status === "connected"
-  ).length;
+  const mcp = getMcpSummaryCounts();
   const toolCount = (state.data.tools || []).length;
   const profileState = active?.has_api_key ? "AI Ready" : "AI Key Missing";
-  els.statusPill.textContent = `${profileState} / MCP ${connectedServers} / Tools ${toolCount}`;
+  const parts = [`${mcp.connected} connected`];
+  if (mcp.connecting > 0) {
+    parts.push(`${mcp.connecting} connecting`);
+  }
+  if (mcp.failed > 0) {
+    parts.push(`${mcp.failed} failed`);
+  }
+  els.statusPill.textContent = `${profileState} / MCP ${parts.join(", ")} / Tools ${toolCount}`;
+}
+
+async function syncRuntimeSnapshot() {
+  if (state.runtimeSyncBusy || !state.bootstrapDone) {
+    return;
+  }
+  if (!state.bridge) {
+    return;
+  }
+
+  state.runtimeSyncBusy = true;
+  try {
+    const api = state.bridge;
+    const snapshot = await withTimeout(
+      loadRuntimeSnapshot(api),
+      8000,
+      "Runtime sync timed out while waiting for the desktop bridge."
+    );
+    state.health = snapshot.health;
+    state.data = snapshot.bootstrapState;
+    render();
+  } catch (error) {
+    // Keep the UI usable even if one background sync tick fails.
+  } finally {
+    state.runtimeSyncBusy = false;
+    const { connecting } = getMcpSummaryCounts();
+    if (connecting <= 0 || Date.now() - state.runtimeSyncStartedAt > 60000) {
+      clearRuntimeSyncTimer();
+    }
+  }
+}
+
+function startRuntimeSync() {
+  const { connecting } = getMcpSummaryCounts();
+  if (connecting <= 0) {
+    clearRuntimeSyncTimer();
+    return;
+  }
+  if (state.runtimeSyncTimer) {
+    return;
+  }
+
+  state.runtimeSyncStartedAt = Date.now();
+  state.runtimeSyncTimer = window.setInterval(() => {
+    void syncRuntimeSnapshot();
+  }, 2000);
+  void syncRuntimeSnapshot();
 }
 
 function setEditorValue(editor, value) {
@@ -460,6 +671,7 @@ function render() {
   renderPaths();
   renderSetup();
   renderStatus();
+  startRuntimeSync();
 
   window.__limWorkspaceReady = true;
   window.__limWorkspaceState = state.data;
@@ -481,22 +693,50 @@ async function refreshSetupBundle() {
 }
 
 async function bootstrap() {
-  if (state.bootstrapDone) {
+  if (state.bootstrapDone || state.bootstrapBusy) {
     return;
   }
+  state.bootstrapBusy = true;
+  state.bootstrapAttempts += 1;
+  if (!state.bootstrapStartedAt) {
+    state.bootstrapStartedAt = Date.now();
+  }
+  clearBootstrapRetryTimer();
 
   const result = await protect(async () => {
-    const api = await waitForApi();
+    const api = await waitForApi(8000);
     const serverId = els.serverSelect.value || undefined;
-    const [health, bootstrapState, setupBundle] = await Promise.all([
-      api.get_health(),
-      api.get_bootstrap_state(),
-      api.get_setup_bundle(undefined, serverId),
-    ]);
-    return { health, bootstrapState, setupBundle };
+    return await withTimeout(
+      loadBootstrapPayload(api, serverId),
+      12000,
+      "Desktop bootstrap timed out while loading the initial workspace state."
+    );
   }, "초기 로딩에 실패했습니다.");
 
   if (!result) {
+    if (state.bridge?.kind === "browser" && isDesktopShellExpected()) {
+      state.bridge = null;
+    }
+    state.lastBootstrapError = els.toast.textContent || "Bootstrap failed";
+    window.__limWorkspaceBootstrapDebug = {
+      attempts: state.bootstrapAttempts,
+      lastError: state.lastBootstrapError,
+    };
+    const elapsedMs = Date.now() - state.bootstrapStartedAt;
+    if (elapsedMs < 180000) {
+      renderBootstrapWaiting(
+        "Lim Workspace is still starting. Waiting for the desktop bridge and MCP servers to finish connecting."
+      );
+      state.bootstrapRetryTimer = window.setTimeout(() => {
+        state.bootstrapBusy = false;
+        void bootstrap();
+      }, 2000);
+    } else {
+      renderBootstrapError(
+        "Lim Workspace desktop startup did not finish. Check pywebview, local MCP launch, and permissions, then restart."
+      );
+    }
+    state.bootstrapBusy = false;
     return;
   }
 
@@ -504,17 +744,26 @@ async function bootstrap() {
   state.data = result.bootstrapState;
   state.setup = result.setupBundle;
   state.bootstrapDone = true;
+  state.bootstrapBusy = false;
+  state.lastBootstrapError = "";
+  clearBootstrapRetryTimer();
   render();
-  showToast("Lim Workspace is ready.", "success");
+  window.__limWorkspaceBootstrapDebug = {
+    attempts: state.bootstrapAttempts,
+    lastError: "",
+  };
+  const hasMcpWarnings = (result.health?.mcp?.failed_servers || 0) > 0;
+  showToast(
+    hasMcpWarnings ? "Lim Workspace is ready with MCP warnings." : "Lim Workspace is ready.",
+    hasMcpWarnings ? "info" : "success"
+  );
 }
 
 async function refreshAll() {
   const result = await protect(async () => {
     const api = await waitForApi();
-    const [health, refreshed] = await Promise.all([
-      api.get_health(),
-      api.refresh_state(),
-    ]);
+    const refreshed = await api.refresh_state();
+    const health = await api.get_health();
     return { health, refreshed };
   }, "JSON 설정을 다시 불러오지 못했습니다.");
   if (!result) {
@@ -583,6 +832,9 @@ async function testSelectedServer() {
     return;
   }
   state.data = result.state;
+  if (result.health) {
+    state.health = result.health;
+  }
   await refreshSetupBundle();
   render();
   showToast(`MCP 도구 ${result.server.tool_count}개 확인`, "success");
@@ -602,6 +854,9 @@ async function connectSelectedServer() {
     return;
   }
   state.data = result.state;
+  if (result.health) {
+    state.health = result.health;
+  }
   await refreshSetupBundle();
   render();
   showToast("서버 연결을 시도했습니다.", "success");
@@ -621,6 +876,9 @@ async function disconnectSelectedServer() {
     return;
   }
   state.data = result.state;
+  if (result.health) {
+    state.health = result.health;
+  }
   await refreshSetupBundle();
   render();
   showToast("서버 연결을 해제했습니다.");
@@ -662,6 +920,9 @@ async function saveProfileJson() {
   delete els.profileEditor.dataset.userEdited;
   state.data = result.state;
   state.setup = result.setup;
+  if (result.health) {
+    state.health = result.health;
+  }
   render();
   showToast("AI JSON 저장 완료", "success");
 }
@@ -682,6 +943,9 @@ async function saveServerJson() {
   delete els.serverEditor.dataset.userEdited;
   state.data = result.state;
   state.setup = result.setup;
+  if (result.health) {
+    state.health = result.health;
+  }
   render();
   showToast("MCP JSON 저장 완료", "success");
 }
@@ -701,6 +965,9 @@ async function importLegacyGrok() {
   delete els.profileEditor.dataset.userEdited;
   state.data = result.state;
   state.setup = result.setup;
+  if (result.health) {
+    state.health = result.health;
+  }
   render();
   showToast("기존 Grok 로컬 설정을 가져왔습니다.", "success");
 }

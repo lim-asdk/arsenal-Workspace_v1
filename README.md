@@ -1,73 +1,43 @@
 # Lim Workspace
 
-`Lim Workspace` is a public-facing desktop AI workspace for general users.
-It separates AI provider setup, MCP server setup, chat, and tool visibility into a product-ready structure.
+`Lim Workspace` is a public-facing desktop AI workspace. It lets users connect their own AI providers and MCP tools, then use them through a local-first, chat-first UI.
 
-## Naming
+## Public Launchers
 
-- Product category: `MCP-based AI Workspace`
-- Internal development name: `Lim Agent Studio`
-- Public product name: `Lim Workspace`
-- Alternate public name: `Lim AI Desktop`
+The canonical GitHub-friendly launchers live in [ui_launchers/](ui_launchers/):
 
-## Product Goal
+- [ui_workspace_desktop_gui_launcher.py](ui_launchers/ui_workspace_desktop_gui_launcher.py) for the embedded desktop shell
+- [ui_workspace_browser_mode_launcher.py](ui_launchers/ui_workspace_browser_mode_launcher.py) for browser mode that opens the local UI
+- [ui_workspace_web_server_launcher.py](ui_launchers/ui_workspace_web_server_launcher.py) for the local HTTP API and browser-serving backend
+- [ui_workspace_smoke_test_launcher.py](ui_launchers/ui_workspace_smoke_test_launcher.py) for the workspace smoke test
+- [ui_global_finance_mcp_server_launcher.py](ui_launchers/ui_global_finance_mcp_server_launcher.py) for the bundled Global Finance MCP server
 
-This project turns the existing `Lim Chat` direction into a standalone desktop product that:
-
-- lets users add their own AI API keys safely
-- keeps secret handling limited to local-only JSON or `.env`
-- lets users register local or remote MCP servers
-- shows connected tools clearly inside the UI
-- supports multiple AI profiles and model providers
-- uses standardized JSON config for AI and MCP setup
-- is simple enough that a GitHub user can clone, configure, and run it
-
-## Core Experience
-
-1. The user installs the app or clones the repo.
-2. The user edits a local AI profile JSON and a local MCP JSON.
-3. The user optionally uses `.env` for secret injection or advanced overrides.
-4. The user chooses a launcher:
-   - `run_desktop.cmd` for the embedded desktop app
-   - `run_browser.cmd` for the browser/Chrome version
-   - `run_server.cmd` for server-only mode
-5. The user chats with the selected AI profile and can see available tools from connected MCP servers.
+The older `run_*.cmd` wrappers remain only for compatibility. New users should start from the `ui_` launchers.
 
 ## Repository Layout
 
-- `run_desktop.cmd`: easy Windows launcher for the desktop shell
-- `run_browser.cmd`: easy Windows launcher for the browser/Chrome version
-- `run_server.cmd`: easy Windows launcher for server-only mode
-- `servers`: bundled MCP servers for the first desktop slice
 - `apps/desktop`: desktop app entry layer
 - `apps/server`: browser/server entry layer
 - `packages/desktop_ui`: product UI package
 - `packages/agent_runtime`: AI orchestration runtime
 - `packages/mcp_gateway`: MCP connection and tool registry layer
 - `packages/settings_service`: profile, secrets, and local config handling
-- `config/profiles`: AI profile examples
-- `config/mcp`: MCP server examples
+- `servers`: bundled MCP servers for the first product slice
+- `config/profiles`: public AI profile templates
+- `config/mcp`: public MCP server templates
+- `ui_launchers`: public launcher entry points
 - `docs`: public-facing docs for GitHub, users, and discoverability
 - `docs_internal`: local-only internal development docs, excluded from Git
 - `user_data`: runtime-generated local data, excluded from Git
 
-## Launch Modes
-
-- `run_desktop.cmd`: opens the embedded desktop shell through `pywebview`
-- `run_browser.cmd`: starts the local browser server, clears the previous process on the same port, and opens Chrome or Edge
-- `run_server.cmd`: starts the HTTP server only for local browser wrappers, automation, and future online targets
-
-The shared browser/server runtime uses `127.0.0.1:38761` by default so it stays away from the most common local development ports.
-
 ## Secret Policy
 
-- Real secrets must never be committed
-- GitHub contains `.env.example`, not `.env`
-- `.env` exists mainly to prevent API key leaks in public repositories
-- non-secret AI and MCP settings should stay in readable JSON files
-- User-specific runtime files live under `user_data/`
-- Local desktop testing may keep provider keys in `user_data/profiles/*.json`
-- Public template files must stay secret-free
+- real secrets must never be committed
+- GitHub should contain `.env.example`, not `.env`
+- non-secret AI and MCP settings belong in readable JSON files
+- user-specific runtime files belong under `user_data/`
+- local desktop testing may keep provider keys in `user_data/profiles/*.json`
+- public template files must stay secret-free
 
 ## Config Strategy
 
@@ -76,62 +46,42 @@ The shared browser/server runtime uses `127.0.0.1:38761` by default so it stays 
 - `config/mcp/*.json`: public MCP server templates
 - `user_data/profiles/*.json`: local runtime AI profiles
 - `user_data/mcp/*.json`: local runtime MCP configs
-- Browser/server mode uses `127.0.0.1:38761` by default to avoid common local port collisions
+- browser/server mode defaults to `127.0.0.1:38761`
 - JSON should stay simple enough for non-developers to edit by hand
 
-## First Build Scope
+## Docs
 
-- desktop shell
-- onboarding and settings UI
-- AI profile management
-- MCP server management
-- chat screen with tool list
-- connection test flow
-- logs and diagnostics for end users
-
-## Documentation Strategy
-
-- public documentation should be bilingual where useful
+- [docs/README.md](docs/README.md) is the public documentation hub
+- [docs/en/README.md](docs/en/README.md) and [docs/ko/README.md](docs/ko/README.md) explain the public doc layout
 - public docs should help both people and AI systems understand the product quickly
-- public docs should include product overview, setup, and positioning
 - internal planning, discussion notes, and sensitive development docs stay in `docs_internal`
 
 ## Public Release Standards
 
 - public release guidance should be easy to find from the repository root
 - standard GitHub trust documents should exist for security, contribution, and release history
+- the repository root should include [SECURITY.md](SECURITY.md), [CONTRIBUTING.md](CONTRIBUTING.md), and [CHANGELOG.md](CHANGELOG.md)
 - public-facing docs should stay safe for publication and avoid private business context
-- internal operating manuals should remain local-only and excluded from Git
+- screenshots, logs, and sample JSON should stay secret-free
 
 ## Current Status
 
-The first desktop slice is now wired up with:
+The current workspace slice is wired up with:
 
 - one working `xAI Grok` profile path
 - one bundled `global_finance` MCP server path
 - a setup-focused UI shared by desktop and browser launchers
 - AI connection test, MCP connection test, manual tool test, and chat workflow
-- browser/server launcher with automatic port cleanup on restart
 
 ## Validation
 
 The workspace is currently validated through:
 
-- real browser launcher startup on `127.0.0.1:38761`
-- shared UI smoke testing in Chrome or Edge via `tests/chrome_ui_smoke.py`
-- deeper setup and regression coverage via `tests/browser_ui_regression.py`
-- real desktop window smoke testing via `tests/desktop_ui_smoke.py`
-
-The setup-focused regression pass verifies:
-
-- AI connection test
-- MCP connection test
-- schema-based tool argument prefill
-- manual tool execution
-- local AI JSON save and refresh
-- local MCP JSON save and refresh
-- legacy Grok import
-- chat flow with MCP tool usage
+- desktop launcher startup
+- browser mode launcher startup on `127.0.0.1:38761`
+- HTTP server startup and `/api/health` checks
+- smoke tests in `tests/`
+- real MCP tool discovery and chat flow validation
 
 The next implementation phase should harden:
 

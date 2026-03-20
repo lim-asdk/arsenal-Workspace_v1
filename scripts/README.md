@@ -1,8 +1,9 @@
 # scripts
 
-Developer scripts for:
+Developer-only helper scripts for:
 
 - local bootstrap
-- test runs
 - packaging
 - release checks
+
+Public launcher entry points now live in [ui_launchers/](../ui_launchers/).

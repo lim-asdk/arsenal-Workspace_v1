@@ -261,10 +261,11 @@ class McpWorkspaceManager:
         self.configs = {config.id: config for config in server_configs}
         self.sessions = {}
 
-    def autoconnect_enabled(self) -> None:
+    def autoconnect_enabled(self, wait: bool = False) -> None:
+        # Start enabled servers without blocking app startup unless a caller explicitly asks to wait.
         for config in self.configs.values():
             if config.enabled:
-                self.connect_server(config.id, wait=True)
+                self.connect_server(config.id, wait=wait)
 
     def connect_server(self, server_id: str, wait: bool = True) -> Dict[str, Any]:
         config = self.configs.get(server_id)
@@ -272,8 +273,13 @@ class McpWorkspaceManager:
             raise KeyError(f"Unknown MCP server: {server_id}")
 
         existing = self.sessions.get(server_id)
-        if existing and existing.status == "connected":
-            return existing.summary()
+        if existing:
+            if existing.status == "connected":
+                return existing.summary()
+            if existing.status == "connecting":
+                if wait:
+                    existing.wait_until_ready(existing.runtime_config.get("startup_timeout_seconds", 20))
+                return existing.summary()
 
         runtime_config = self.config_store.resolve_server_runtime(config)
         session = ManagedMcpSession(config, runtime_config)
@@ -350,7 +356,11 @@ class McpWorkspaceManager:
 
     def build_openai_tools(self) -> List[Dict[str, Any]]:
         tools: List[Dict[str, Any]] = []
+        seen_names: set[str] = set()
         for record in self.get_tool_records():
+            if record.tool.name in seen_names:
+                continue
+            seen_names.add(record.tool.name)
             schema = record.tool.inputSchema or {"type": "object", "properties": {}}
             tools.append(
                 {

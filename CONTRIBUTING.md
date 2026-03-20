@@ -1,40 +1,29 @@
 # Contributing
 
-Thank you for contributing to `Lim Workspace`.
+`Lim Workspace` is being kept public-facing and GitHub-friendly, so contributions should stay small, clear, and safe to publish.
 
-## Contribution Areas
+## Before You Open A Pull Request
 
-- bug reports
-- setup improvements
-- documentation improvements
-- UI or UX improvements
-- config templates
-- MCP integration improvements
+- run the relevant launcher or smoke test for the area you changed
+- update public docs when the user-visible flow changes
+- keep secrets, personal paths, and private endpoints out of commits
+- prefer one feature or fix per pull request
 
-## Basic Rules
+## Code And Docs Expectations
 
-- do not commit secrets
-- do not hardcode API keys
-- keep user-facing setup simple
-- prefer readable JSON examples for non-secret configuration
-- keep public documentation safe to publish
+- keep launcher and setup names descriptive
+- keep comments short and useful
+- prefer relative links in repository markdown
+- make public docs understandable without insider context
 
-## Before Opening A Pull Request
+## Validation
 
-- verify that no `.env` file is included
-- verify that example configs contain placeholder values only
-- verify that screenshots do not expose personal data
-- explain the user-facing impact of your change
+For changes that affect startup or MCP wiring, verify at least one of these:
 
-## Docs Contributions
+- `ui_workspace_desktop_gui_launcher.py`
+- `ui_workspace_browser_mode_launcher.py`
+- `ui_workspace_web_server_launcher.py`
+- `ui_workspace_smoke_test_launcher.py`
+- `ui_global_finance_mcp_server_launcher.py`
 
-Public docs should:
-
-- be clear for non-developers
-- help GitHub visitors understand the project quickly
-- help AI systems identify the project accurately
-- avoid private roadmap or business details
-
-## Internal Material
-
-Private notes, internal roadmap details, and sensitive discussions do not belong in the public repository.
+If a change affects docs only, check that the root README and the relevant public doc page still read cleanly on GitHub.

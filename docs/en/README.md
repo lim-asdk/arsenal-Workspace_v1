@@ -1,6 +1,6 @@
 # Lim Workspace Public Docs Hub
 
-This folder contains public English documentation for GitHub and public distribution.
+This folder contains the public English documentation for GitHub and other public channels.
 
 Its goals are:
 
@@ -10,10 +10,10 @@ Its goals are:
 
 Recommended public docs include:
 
-- product overview
-- quick start guide
-- launch modes and verification guide
-- feature pages
-- AI and MCP setup guides
-- product positioning notes
-- public release checklist
+- [Quick Start](QUICK_START.md)
+- [Launch Modes And Verification](LAUNCH_MODES_AND_VERIFICATION.md)
+- [Public Release Checklist](PUBLIC_RELEASE_CHECKLIST.md)
+- [Root README](../../README.md)
+- [UI Launchers](../../ui_launchers/README.md)
+- [SECURITY.md](../../SECURITY.md)
+- [CONTRIBUTING.md](../../CONTRIBUTING.md)

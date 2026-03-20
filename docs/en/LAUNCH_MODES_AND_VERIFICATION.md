@@ -2,34 +2,39 @@
 
 ## Goal
 
-`Lim Workspace` ships with three Windows entry points so the same product can be used as:
+`Lim Workspace` ships with a small set of public launchers so the same product can be used as:
 
 - a desktop app
-- a browser or Chrome-style local app
+- a browser-friendly local app
 - a local HTTP server
 
 ## Launchers
 
-### `run_desktop.cmd`
+### `ui_workspace_desktop_gui_launcher.py`
 
-Use this when you want the embedded desktop shell.
-It starts the shared UI through `pywebview`.
+Use this when you want the embedded desktop shell. It starts the shared UI through `pywebview`.
 
-### `run_browser.cmd`
+### `ui_workspace_browser_mode_launcher.py`
 
-Use this when you want the browser version.
-It starts the local server, clears the previous process on the same port, and opens Chrome or Edge.
+Use this when you want the browser mode. It starts the local server and opens the local UI in a browser.
 
 Default address:
 
 - `http://127.0.0.1:38761`
 
-### `run_server.cmd`
+### `ui_workspace_web_server_launcher.py`
 
-Use this when you only want the local HTTP server.
-This is useful for testing wrappers, local integrations, and future online deployments.
+Use this when you only want the local HTTP server. This is useful for automation, integration tests, and future online deployments.
 
-## What to verify after launch
+### `ui_workspace_smoke_test_launcher.py`
+
+Use this when you want to validate the workspace bootstrap, profile loading, and MCP wiring without opening the full UI.
+
+### `ui_global_finance_mcp_server_launcher.py`
+
+Use this when you want the bundled Global Finance MCP server directly.
+
+## What To Verify After Launch
 
 Run this short checklist:
 
@@ -40,7 +45,7 @@ Run this short checklist:
 5. Saving AI JSON and MCP JSON works without breaking reload.
 6. A chat message can trigger at least one MCP tool.
 
-## Local MCP HTTP/SSE notes
+## Local MCP HTTP/SSE Notes
 
 - For loopback `http`/`sse` entries that target `127.0.0.1` or `localhost`,
   keep `command`, `args`, and `working_directory` in the JSON instead of
@@ -52,7 +57,7 @@ Run this short checklist:
 - Raising `request_timeout_seconds` can reduce false failures during the
   initial `list_tools` handshake on slow-starting servers
 
-## Automated checks
+## Automated Checks
 
 The repository currently includes:
 

@@ -1,41 +1,25 @@
 # Security Policy
 
-## Scope
+`Lim Workspace` is designed to stay safe for public GitHub publication.
 
-`Lim Workspace` is intended for public distribution, so security-sensitive information must be handled carefully.
-
-## Do Not Post Publicly
-
-Never include these in public issues, pull requests, screenshots, or example configs:
+## What Not To Publish
 
 - API keys
-- access tokens
-- private endpoints
-- private headers
-- personal local paths
-- exported user chats that contain sensitive data
+- bearer tokens
+- private endpoint URLs
+- machine-specific personal paths
+- logs that include sensitive headers or payloads
 
-## Reporting Guidance
+## Reporting A Problem
 
-If you discover a security issue:
+If you find a vulnerability or accidental secret exposure, do not open a public issue with the full details.
 
-1. Do not publish secret values in a public issue.
-2. Do not post exploit details together with live credentials.
-3. Ask the maintainer for a private reporting channel if one is not yet listed publicly.
+Use GitHub's private security disclosure flow if it is available for this repository.
+If that is not available, open a minimal public issue that asks for a secure contact path without including the sensitive details themselves.
 
-## Repository Safety Rules
+## Safe Defaults
 
-- `.env` is for secret values only.
-- Public JSON examples must not contain real credentials.
-- Logs and diagnostics should avoid exposing secret headers or tokens.
-- Example screenshots should be reviewed before release.
-
-## Maintainer Checklist
-
-Before publishing a release:
-
-- review `.env` handling
-- review logs for secret leakage
-- review screenshots and assets
-- review example config files
-- review release notes for sensitive details
+- keep example JSON files secret-free
+- keep local runtime data under `user_data/`
+- keep internal planning notes in `docs_internal/`
+- prefer relative links and readable documentation in public files

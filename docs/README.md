@@ -1,27 +1,27 @@
 # Public Documentation Hub
 
-This folder is for public-facing documentation intended for GitHub publication.
+This folder contains the public-facing docs intended for GitHub publication.
 
 ## Goals
 
 - help general users understand the product quickly
 - help developers evaluate the architecture and setup
-- help search engines and AI systems identify the product clearly
-- present `Lim Workspace` like a serious commercial product
+- help search engines and AI systems identify the project clearly
+- present `Lim Workspace` like a polished public product
 
 ## Language Strategy
 
-- `ko/`: Korean public documentation
-- `en/`: English public documentation
+- [ko/](ko/) for Korean public documentation
+- [en/](en/) for English public documentation
 
 ## Recommended Public Docs
 
-- product overview
-- quick start
-- launch modes and verification guide
-- marketing or positioning notes
-- public release checklist
-- security and contribution policy from the repository root
+- [English quick start](en/QUICK_START.md)
+- [English launch modes and verification guide](en/LAUNCH_MODES_AND_VERIFICATION.md)
+- [English public release checklist](en/PUBLIC_RELEASE_CHECKLIST.md)
+- [Korean docs hub](ko/README.md)
+- [launcher hub](../ui_launchers/README.md)
+- [root trust docs](../SECURITY.md), [CONTRIBUTING.md](../CONTRIBUTING.md), and [CHANGELOG.md](../CHANGELOG.md)
 
 ## Publication Rule
 

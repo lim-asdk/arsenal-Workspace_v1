@@ -1,6 +1,6 @@
 # Public Release Checklist
 
-Use this checklist before publishing `Lim Workspace` to GitHub or other public channels.
+Use this checklist before publishing `Lim Workspace` to GitHub or any other public channel.
 
 ## 1. Repository Safety
 
@@ -12,7 +12,7 @@ Use this checklist before publishing `Lim Workspace` to GitHub or other public c
 ## 2. Documentation Quality
 
 - confirm that visitors can understand the product in a few seconds
-- confirm that `README.md` explains the product, value, and setup model
+- confirm that `README.md` explains the product, the setup model, and the launcher hub
 - confirm that both Korean and English docs are up to date
 
 ## 3. General-user Setup
@@ -21,6 +21,7 @@ Use this checklist before publishing `Lim Workspace` to GitHub or other public c
 - confirm that `.env.example` to `.env` flow is documented clearly
 - confirm that `config/profiles` and `config/mcp` examples are understandable
 - confirm that users can quickly find what each field means
+- confirm that the `ui_launchers/` directory is discoverable from the root README
 
 ## 4. Discoverability And Positioning
 

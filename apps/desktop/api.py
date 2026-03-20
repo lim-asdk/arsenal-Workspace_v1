@@ -56,11 +56,21 @@ class LimWorkspaceDesktopAPI:
 
     def connect_server(self, server_id: str) -> Dict[str, Any]:
         summary = self._mcp_manager.connect_server(server_id)
-        return {"status": "ok", "server": summary, "state": self._build_state()}
+        return {
+            "status": "ok",
+            "server": summary,
+            "state": self._build_state(),
+            "health": self._build_health(),
+        }
 
     def disconnect_server(self, server_id: str) -> Dict[str, Any]:
         summary = self._mcp_manager.disconnect_server(server_id)
-        return {"status": "ok", "server": summary, "state": self._build_state()}
+        return {
+            "status": "ok",
+            "server": summary,
+            "state": self._build_state(),
+            "health": self._build_health(),
+        }
 
     def test_server(self, server_id: str) -> Dict[str, Any]:
         summary = self._mcp_manager.connect_server(server_id)
@@ -69,6 +79,7 @@ class LimWorkspaceDesktopAPI:
             "server": summary,
             "tools": self._mcp_manager.get_tool_payloads(),
             "state": self._build_state(),
+            "health": self._build_health(),
         }
 
     def test_profile(self, profile_id: str) -> Dict[str, Any]:
@@ -143,7 +154,12 @@ class LimWorkspaceDesktopAPI:
         self._validate_profile_json(json_text)
         path.write_text(self._pretty_json(json_text), encoding="utf-8")
         self.reload_runtime()
-        return {"status": "ok", "state": self._build_state(), "setup": self.get_setup_bundle()}
+        return {
+            "status": "ok",
+            "state": self._build_state(),
+            "setup": self.get_setup_bundle(),
+            "health": self._build_health(),
+        }
 
     def save_server_json(self, server_id: str, json_text: str) -> Dict[str, Any]:
         server = self._resolve_setup_server(server_id)
@@ -153,7 +169,12 @@ class LimWorkspaceDesktopAPI:
         self._validate_server_json(json_text)
         path.write_text(self._pretty_json(json_text), encoding="utf-8")
         self.reload_runtime()
-        return {"status": "ok", "state": self._build_state(), "setup": self.get_setup_bundle()}
+        return {
+            "status": "ok",
+            "state": self._build_state(),
+            "setup": self.get_setup_bundle(),
+            "health": self._build_health(),
+        }
 
     def import_legacy_grok_profile(self) -> Dict[str, Any]:
         legacy_path = self._find_legacy_grok_config()
@@ -194,7 +215,12 @@ class LimWorkspaceDesktopAPI:
             encoding="utf-8",
         )
         self.reload_runtime()
-        return {"status": "ok", "state": self._build_state(), "setup": self.get_setup_bundle()}
+        return {
+            "status": "ok",
+            "state": self._build_state(),
+            "setup": self.get_setup_bundle(),
+            "health": self._build_health(),
+        }
 
     def call_tool(
         self,
@@ -224,7 +250,8 @@ class LimWorkspaceDesktopAPI:
         self._profiles = self._config_store.load_profiles()
         server_configs = self._config_store.load_servers()
         self._mcp_manager.set_configs(server_configs)
-        self._mcp_manager.autoconnect_enabled()
+        # Bring up MCP servers in the background so the UI can render immediately.
+        self._mcp_manager.autoconnect_enabled(wait=False)
         if not self._active_profile_id or not any(
             profile.id == self._active_profile_id for profile in self._profiles
         ):
@@ -263,6 +290,8 @@ class LimWorkspaceDesktopAPI:
         label = "Browser v0.1" if launch_mode == "browser-server" else "Desktop v0.1"
         server_states = self._mcp_manager.get_server_states()
         connected_servers = [server for server in server_states if server["status"] == "connected"]
+        connecting_servers = [server for server in server_states if server["status"] == "connecting"]
+        failed_servers = [server for server in server_states if server["status"] == "error"]
         tool_payloads = self._mcp_manager.get_tool_payloads()
         return {
             "status": "ok",
@@ -274,8 +303,12 @@ class LimWorkspaceDesktopAPI:
             "mcp": {
                 "configured_servers": len(server_states),
                 "connected_servers": len(connected_servers),
+                "connecting_servers": len(connecting_servers),
+                "failed_servers": len(failed_servers),
                 "tool_count": len(tool_payloads),
                 "connected_server_ids": [server["id"] for server in connected_servers],
+                "connecting_server_ids": [server["id"] for server in connecting_servers],
+                "failed_server_ids": [server["id"] for server in failed_servers],
             },
         }
 

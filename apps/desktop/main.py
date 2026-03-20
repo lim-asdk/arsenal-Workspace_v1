@@ -24,10 +24,11 @@ logger = logging.getLogger("LimWorkspace.Desktop")
 def main() -> None:
     api = LimWorkspaceDesktopAPI()
     ui_path = REPO_ROOT / "packages" / "desktop_ui" / "web" / "index.html"
-    logger.info("Launching Lim Workspace desktop window from %s", ui_path)
+    ui_url = f"{ui_path}?desktop=1"
+    logger.info("Launching Lim Workspace desktop window from %s", ui_url)
     webview.create_window(
         title="Lim Workspace Desktop",
-        url=str(ui_path),
+        url=ui_url,
         js_api=api,
         width=1440,
         height=920,

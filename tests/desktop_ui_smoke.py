@@ -34,12 +34,13 @@ def wait_for(window: webview.Window, expression: str, timeout_seconds: int = 60)
 def run_desktop_smoke() -> Dict[str, Any]:
     api = LimWorkspaceDesktopAPI()
     ui_path = REPO_ROOT / "packages" / "desktop_ui" / "web" / "index.html"
+    ui_url = f"{ui_path}?desktop=1"
     results: Dict[str, Any] = {}
     failure: Dict[str, str] = {}
 
     window = webview.create_window(
         title="Lim Workspace Desktop Smoke",
-        url=str(ui_path),
+        url=ui_url,
         js_api=api,
         width=1440,
         height=920,
