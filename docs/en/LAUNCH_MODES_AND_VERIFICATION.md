@@ -40,6 +40,18 @@ Run this short checklist:
 5. Saving AI JSON and MCP JSON works without breaking reload.
 6. A chat message can trigger at least one MCP tool.
 
+## Local MCP HTTP/SSE notes
+
+- For loopback `http`/`sse` entries that target `127.0.0.1` or `localhost`,
+  keep `command`, `args`, and `working_directory` in the JSON instead of
+  saving only the URL
+- This lets the workspace launch the local MCP process before connecting to
+  the `/sse` endpoint
+- Heavier servers such as `global_finance` may need
+  `startup_timeout_seconds` in the 35-40 second range
+- Raising `request_timeout_seconds` can reduce false failures during the
+  initial `list_tools` handshake on slow-starting servers
+
 ## Automated checks
 
 The repository currently includes:

@@ -117,7 +117,10 @@ class ChatService:
         messages: List[Dict[str, str]] = []
         system_prompt = profile.system_prompt.strip() or (
             "You are Lim Workspace, a desktop AI assistant. "
-            "Use connected MCP tools when they are helpful."
+            "When the user asks for live data, rankings, market/news updates, "
+            "account details, or explicitly names a connected MCP tool, call the "
+            "relevant MCP tool instead of answering from general knowledge. "
+            "If multiple connected tools are requested, use them before you summarize."
         )
         messages.append({"role": "system", "content": system_prompt})
         for item in conversation[-12:]:

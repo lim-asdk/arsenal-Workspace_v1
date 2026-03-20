@@ -4,9 +4,12 @@ import asyncio
 import json
 import logging
 import os
+import subprocess
 import threading
+import time
 from dataclasses import dataclass
 from typing import Any, Dict, List, Optional
+from urllib.parse import urlparse
 
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.sse import sse_client
@@ -44,6 +47,8 @@ class ManagedMcpSession:
         self._loop: Optional[asyncio.AbstractEventLoop] = None
         self._stop_event: Optional[asyncio.Event] = None
         self._ready_event = threading.Event()
+        self._proc: Optional[subprocess.Popen[Any]] = None
+        self._started_at = 0.0
 
     def start(self) -> None:
         if self._thread and self._thread.is_alive():
@@ -52,17 +57,35 @@ class ManagedMcpSession:
         self.error_message = ""
         self.tools = []
         self._ready_event.clear()
+        self._started_at = time.monotonic()
         self._thread = threading.Thread(target=self._run_loop, daemon=True)
         self._thread.start()
 
     def stop(self) -> None:
         self.status = "stopped"
-        if self._loop and self._stop_event:
+        if self._loop and self._stop_event and not self._loop.is_closed():
             self._loop.call_soon_threadsafe(self._stop_event.set)
+        if self._proc and self._proc.poll() is None:
+            try:
+                self._proc.terminate()
+                self._proc.wait(timeout=5)
+            except Exception:
+                try:
+                    self._proc.kill()
+                except Exception:
+                    pass
+            finally:
+                self._proc = None
 
     def wait_until_ready(self, timeout_seconds: int) -> bool:
         self._ready_event.wait(timeout=timeout_seconds)
         return self.status == "connected"
+
+    def remaining_startup_seconds(self, configured_timeout: int) -> float:
+        if not self._started_at:
+            return float(configured_timeout)
+        elapsed = time.monotonic() - self._started_at
+        return max(0.0, float(configured_timeout) - elapsed)
 
     def summary(self) -> Dict[str, Any]:
         return {
@@ -111,16 +134,37 @@ class ManagedMcpSession:
             self._loop.close()
 
     async def _connect(self) -> None:
+        startup_timeout = max(int(self.runtime_config.get("startup_timeout_seconds", 20)), 1)
+        deadline = asyncio.get_running_loop().time() + startup_timeout
+        delay_seconds = 0.5
+        last_error: Optional[Exception] = None
+
         try:
-            if self.config.transport == "stdio":
-                await self._connect_stdio()
-            elif self.config.transport in {"sse", "http"}:
-                await self._connect_sse()
-            else:
-                raise ValueError(f"Unsupported MCP transport: {self.config.transport}")
+            while True:
+                try:
+                    if self.config.transport == "stdio":
+                        await self._connect_stdio()
+                        return
+                    if self.config.transport in {"sse", "http"}:
+                        self._launch_local_sse_server_if_needed()
+                        await self._connect_sse()
+                        return
+                    raise ValueError(f"Unsupported MCP transport: {self.config.transport}")
+                except Exception as exc:
+                    last_error = exc
+                    if not self._should_retry_sse_connection(deadline):
+                        raise
+                    logger.warning(
+                        "Retrying MCP server '%s' while waiting for HTTP/SSE startup: %s",
+                        self.config.id,
+                        exc,
+                    )
+                    await asyncio.sleep(delay_seconds)
+                    delay_seconds = min(delay_seconds * 2, 2.0)
         except Exception as exc:
+            final_error = last_error or exc
             self.status = "error"
-            self.error_message = str(exc)
+            self.error_message = str(final_error)
             logger.exception("Failed to connect MCP server '%s'", self.config.id)
             self._ready_event.set()
 
@@ -146,10 +190,58 @@ class ManagedMcpSession:
             async with ClientSession(read, write) as session:
                 await self._manage_session(session)
 
+    def _build_launch_spec(self) -> tuple[str, List[str], Dict[str, str], Optional[str]]:
+        command = self.runtime_config.get("command") or "python"
+        args = list(self.runtime_config.get("args", []))
+        env = os.environ.copy()
+        env["PYTHONUNBUFFERED"] = "1"
+        env.update(self.runtime_config.get("env", {}))
+        cwd = self.runtime_config.get("cwd")
+        return command, args, env, cwd
+
+    def _launch_local_sse_server_if_needed(self) -> None:
+        url = self.runtime_config.get("url") or ""
+        if not self._is_loopback_url(url):
+            return
+        if self._proc and self._proc.poll() is None:
+            return
+
+        command = self.runtime_config.get("command")
+        args = self.runtime_config.get("args", [])
+        if not command or not args:
+            return
+
+        cmd, launch_args, env, cwd = self._build_launch_spec()
+        creationflags = getattr(subprocess, "CREATE_NO_WINDOW", 0) if os.name == "nt" else 0
+        self._proc = subprocess.Popen(
+            [cmd, *launch_args],
+            cwd=cwd,
+            env=env,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            creationflags=creationflags,
+        )
+        logger.info("Launched local MCP HTTP/SSE server '%s' for %s", self.config.id, url)
+
+    def _should_retry_sse_connection(self, deadline: float) -> bool:
+        if self.config.transport not in {"sse", "http"}:
+            return False
+        if self._stop_event and self._stop_event.is_set():
+            return False
+        return asyncio.get_running_loop().time() < deadline
+
+    @staticmethod
+    def _is_loopback_url(url: str) -> bool:
+        if not url:
+            return False
+        hostname = urlparse(url).hostname
+        return hostname in {"127.0.0.1", "localhost", "::1"}
+
     async def _manage_session(self, session: ClientSession) -> None:
         self.session = session
-        await session.initialize()
-        tool_result = await session.list_tools()
+        request_timeout = max(int(self.runtime_config.get("request_timeout_seconds", 30)), 1)
+        await asyncio.wait_for(session.initialize(), timeout=request_timeout)
+        tool_result = await asyncio.wait_for(session.list_tools(), timeout=request_timeout)
         self.tools = list(tool_result.tools)
         self.status = "connected"
         self.error_message = ""
@@ -172,9 +264,9 @@ class McpWorkspaceManager:
     def autoconnect_enabled(self) -> None:
         for config in self.configs.values():
             if config.enabled:
-                self.connect_server(config.id)
+                self.connect_server(config.id, wait=True)
 
-    def connect_server(self, server_id: str) -> Dict[str, Any]:
+    def connect_server(self, server_id: str, wait: bool = True) -> Dict[str, Any]:
         config = self.configs.get(server_id)
         if not config:
             raise KeyError(f"Unknown MCP server: {server_id}")
@@ -187,7 +279,8 @@ class McpWorkspaceManager:
         session = ManagedMcpSession(config, runtime_config)
         self.sessions[server_id] = session
         session.start()
-        session.wait_until_ready(runtime_config.get("startup_timeout_seconds", 20))
+        if wait:
+            session.wait_until_ready(runtime_config.get("startup_timeout_seconds", 20))
         return session.summary()
 
     def disconnect_server(self, server_id: str) -> Dict[str, Any]:

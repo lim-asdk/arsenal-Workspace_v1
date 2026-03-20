@@ -261,6 +261,9 @@ class LimWorkspaceDesktopAPI:
         server_url: str = "",
     ) -> Dict[str, Any]:
         label = "Browser v0.1" if launch_mode == "browser-server" else "Desktop v0.1"
+        server_states = self._mcp_manager.get_server_states()
+        connected_servers = [server for server in server_states if server["status"] == "connected"]
+        tool_payloads = self._mcp_manager.get_tool_payloads()
         return {
             "status": "ok",
             "app_name": "Lim Workspace",
@@ -268,6 +271,12 @@ class LimWorkspaceDesktopAPI:
             "launch_label": label,
             "server_url": server_url,
             "has_active_profile": bool(self._active_profile_id),
+            "mcp": {
+                "configured_servers": len(server_states),
+                "connected_servers": len(connected_servers),
+                "tool_count": len(tool_payloads),
+                "connected_server_ids": [server["id"] for server in connected_servers],
+            },
         }
 
     def _pick_default_profile(self) -> Optional[AIProfile]:
